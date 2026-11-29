@@ -1,0 +1,23 @@
+{
+  "name": "project-kickoff-skills",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.16.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "kickoff:validate": "tsx .agents/skills/project-kickoff/scripts/validate-kickoff.ts",
+    "kickoff:build": "tsx .agents/skills/project-kickoff/scripts/build-site.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

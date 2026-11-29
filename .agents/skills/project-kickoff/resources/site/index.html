@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>專案 Kickoff 導覽</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳至主要內容</a>
+
+  <header class="site-header">
+    <div class="frame header-inner">
+      <a class="wordmark" href="#top">
+        <span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="brand-title">Kickoff Guide</span>
+      </a>
+      <nav class="site-nav" aria-label="快捷導覽">
+        <a href="#overview">專案目標</a>
+        <a href="#guide">角色開工</a>
+        <a href="#architecture">架構流程</a>
+        <a href="#technology">工具決策</a>
+        <a href="#tasks">分工任務</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="frame main">
+    <div id="top" class="workspace-header">
+      <section class="hero" aria-labelledby="project-name">
+        <div class="hero-copy">
+          <div class="meta-row" id="meta-badges"></div>
+          <h1 id="project-name">載入 Kickoff 資料中…</h1>
+          <p id="project-tagline"></p>
+        </div>
+        <div class="hero-actions" id="hero-actions"></div>
+      </section>
+
+      <section class="panel role-bar" aria-label="選擇你的角色">
+        <div class="role-bar-head">
+          <strong>選擇你的工程角色</strong>
+          <span class="muted small" id="role-hint">切換角色後，開工指南與架構重點會即時聚焦到你的工作。</span>
+        </div>
+        <div class="role-pills" id="role-pills" role="tablist" aria-label="工程角色"></div>
+      </section>
+    </div>
+
+    <div id="error-banner" class="panel error-banner" hidden role="alert"></div>
+
+    <div id="content-grid" class="workspace-grid" hidden>
+      <div class="stack">
+        <section id="overview" class="panel" aria-labelledby="overview-heading">
+          <div class="panel-head">
+            <h2 id="overview-heading">專案目標與首次 Demo 驗收</h2>
+          </div>
+          <div id="overview-body" class="stack"></div>
+        </section>
+
+        <section id="guide" class="panel" aria-labelledby="guide-heading">
+          <div class="panel-head">
+            <h2 id="guide-heading">我的開工指南</h2>
+            <span id="checklist-progress" class="badge badge-neutral"></span>
+          </div>
+          <div id="guide-body" class="stack"></div>
+        </section>
+
+        <section id="architecture" class="panel" aria-labelledby="architecture-heading">
+          <div class="panel-head">
+            <h2 id="architecture-heading">架構與主流程</h2>
+          </div>
+          <div id="architecture-body" class="stack"></div>
+        </section>
+
+        <section id="technology" class="panel" aria-labelledby="technology-heading">
+          <div class="panel-head">
+            <h2 id="technology-heading">技術決策與環境前置</h2>
+          </div>
+          <div id="technology-body" class="stack"></div>
+        </section>
+
+        <section id="tasks" class="panel" aria-labelledby="tasks-heading">
+          <div class="panel-head">
+            <h2 id="tasks-heading">團隊分工與初始任務</h2>
+          </div>
+          <div id="tasks-body" class="stack"></div>
+        </section>
+      </div>
+
+      <aside class="workspace-aside stack" aria-label="頁內導覽與專案資訊">
+        <nav class="panel" aria-labelledby="aside-nav-heading">
+          <div class="panel-head">
+            <h3 id="aside-nav-heading">工作區導覽</h3>
+          </div>
+          <ul class="side-nav">
+            <li><a href="#overview">專案目標與 MVP</a></li>
+            <li><a href="#guide">我的開工指南</a></li>
+            <li><a href="#architecture">架構與主流程</a></li>
+            <li><a href="#technology">技術決策與環境</a></li>
+            <li><a href="#tasks">團隊分工與任務</a></li>
+          </ul>
+        </nav>
+
+        <section class="panel" aria-labelledby="aside-meta-heading">
+          <div class="panel-head">
+            <h3 id="aside-meta-heading">版本與來源</h3>
+          </div>
+          <dl id="aside-meta" class="meta-list"></dl>
+          <div id="aside-actions" class="stack-tight" style="margin-top: 1rem;"></div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

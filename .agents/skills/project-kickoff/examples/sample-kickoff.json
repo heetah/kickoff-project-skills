@@ -1,0 +1,146 @@
+{
+  "meta": {
+    "projectName": "CV 推論 Demo",
+    "tagline": "讓模型、整合與驗證組員在開工第一天對齊資料契約與可重現範例。",
+    "version": "v1.0.0",
+    "updatedAt": "2026-11-29",
+    "lead": "專案負責人",
+    "repoUrl": "https://github.com/example/cv-inference-demo",
+    "feedbackUrl": "https://github.com/example/cv-inference-demo/issues/new"
+  },
+  "document": {
+    "summary": {
+      "problem": "組員需要可重現的影像推論範例，才能在後端和介面合併前確認資料契約。",
+      "targetUsers": "模型、整合與驗證組員",
+      "constraints": "使用合成影像與可解釋的推論替身。固定模板版本，讓組員能在本機重現。",
+      "mvpScope": "輸入一張固定樣本影像、產出分類結果 JSON，並比對欄位與預期標籤。",
+      "outOfScope": "真實模型訓練、真實資料效能評估及正式部署"
+    },
+    "scenario": {
+      "scenarioId": "synthetic-cv-v1",
+      "input": "模板內附的合成樣本影像（fixtures/sample.ppm）",
+      "expectedOutcome": "推論替身輸出符合預期的標籤 right_bright 及結構化 JSON。",
+      "verification": "python -m unittest test_demo"
+    },
+    "architecture": {
+      "nodes": [
+        {
+          "id": "image",
+          "name": "影像輸入",
+          "description": "讀取模板附帶的合成影像。"
+        },
+        {
+          "id": "inference",
+          "name": "推論替身",
+          "description": "以可重現的規則回傳樣本分類結果。"
+        },
+        {
+          "id": "result",
+          "name": "結果檢查",
+          "description": "讀取 JSON 並比對驗收條件。"
+        }
+      ],
+      "edges": [
+        {
+          "id": "input-inference",
+          "fromNodeId": "image",
+          "toNodeId": "inference",
+          "label": "合成影像"
+        },
+        {
+          "id": "inference-result",
+          "fromNodeId": "inference",
+          "toNodeId": "result",
+          "label": "分類結果 JSON"
+        }
+      ],
+      "primaryFlow": [
+        "input-inference",
+        "inference-result"
+      ]
+    },
+    "workRoles": [
+      {
+        "id": "integration",
+        "name": "整合組員",
+        "responsibility": "確認推論結果可由下游讀取，並對齊輸出欄位契約。"
+      },
+      {
+        "id": "verification",
+        "name": "驗證組員",
+        "responsibility": "在乾淨環境重現範例、檢查輸出並回報環境卡點。"
+      }
+    ],
+    "technologyDecisions": [
+      {
+        "id": "json-contract",
+        "name": "JSON 資料契約",
+        "status": "accepted",
+        "ownerRoleId": "integration",
+        "rationale": "讓程式和介面可以用固定範例獨立核對輸出。",
+        "sourceRefs": [
+          "https://docs.python.org/3/library/json.html"
+        ],
+        "openQuestion": "",
+        "prerequisites": [
+          "確認本機已安裝 Python 3.9 或更新版本（執行 python --version）",
+          "確認已拉取最新 repo 並切至 templates/synthetic-cv-inference/v1"
+        ],
+        "setupRef": "templates/synthetic-cv-inference/v1/README.md"
+      },
+      {
+        "id": "real-model",
+        "name": "正式推論模型",
+        "status": "proposed",
+        "ownerRoleId": "verification",
+        "rationale": "後續階段用於評估真實資料表現。",
+        "sourceRefs": [],
+        "openQuestion": "待確認資料授權和正式測試基線後再決定採用。",
+        "prerequisites": [],
+        "setupRef": ""
+      }
+    ],
+    "tasks": [
+      {
+        "id": "verify-json",
+        "title": "確認推論輸出可由下游讀取",
+        "ownerRoleId": "integration",
+        "nodeId": "result",
+        "dependsOnIds": [],
+        "requiredDecisionIds": [
+          "json-contract"
+        ],
+        "acceptance": "以模板範例跑通推論，輸出欄位與預期標籤 right_bright 相符。"
+      },
+      {
+        "id": "reproduce-demo",
+        "title": "在乾淨環境跑通首次 Demo",
+        "ownerRoleId": "verification",
+        "nodeId": "inference",
+        "dependsOnIds": [
+          "verify-json"
+        ],
+        "requiredDecisionIds": [
+          "json-contract"
+        ],
+        "acceptance": "依 README 執行驗收測試，確認 3 項 unittest 全數通過。"
+      }
+    ],
+    "template": {
+      "templateId": "synthetic-cv-inference",
+      "pinnedRef": "v1",
+      "quickstartRef": "templates/synthetic-cv-inference/v1/README.md",
+      "scenarioId": "synthetic-cv-v1"
+    }
+  },
+  "concepts": [
+    {
+      "conceptKey": "contract-testing",
+      "title": "契約測試",
+      "decisionId": "json-contract",
+      "explanation": "先固定上游輸入與輸出欄位的期望，整合組員即可獨立驗證下游程式能讀到正確格式。",
+      "exercise": "使用範例影像執行模板測試，再試著將一個必要欄位改成錯誤型別，確認驗收測試能抓出差異。",
+      "reference": "https://docs.python.org/3/library/unittest.html"
+    }
+  ]
+}
