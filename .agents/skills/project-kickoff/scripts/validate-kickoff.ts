@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ValidationIssue } from "../../../../src/domain/document";
@@ -8,6 +8,9 @@ import {
   type KickoffSiteBundle,
 } from "./schema";
 import { scanForSecrets, type SecretFinding } from "./secret-scan";
+
+const MAX_INPUT_BYTES = 1024 * 1024; // 1 MiB
+const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export interface KickoffValidationResult {
   ok: boolean;
@@ -36,10 +39,48 @@ export function validateKickoffFile(
   options: BundleValidationOptions = {},
 ): KickoffValidationResult {
   const absolutePath = resolve(filePath);
+  const linkStat = lstatSync(absolutePath);
+  if (linkStat.isSymbolicLink()) {
+    return {
+      ok: false,
+      bundle: null,
+      issues: [
+        {
+          code: "INVALID_DOCUMENT",
+          path: "kickoff",
+          message: "拒絕讀取符號連結（symlink）作為 kickoff.json 輸入來源。",
+        },
+      ],
+      secrets: [],
+    };
+  }
+
+  const fileStat = statSync(absolutePath);
+  if (fileStat.size > MAX_INPUT_BYTES) {
+    return {
+      ok: false,
+      bundle: null,
+      issues: [
+        {
+          code: "INVALID_DOCUMENT",
+          path: "kickoff",
+          message: `輸入檔案過大（${fileStat.size} bytes），上限為 ${MAX_INPUT_BYTES} bytes。`,
+        },
+      ],
+      secrets: [],
+    };
+  }
+
   const raw = readFileSync(absolutePath, "utf8");
   let parsed: unknown;
+  let hasForbiddenKey = false;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(raw, (key, value) => {
+      if (FORBIDDEN_JSON_KEYS.has(key)) {
+        hasForbiddenKey = true;
+      }
+      return value;
+    });
   } catch (error) {
     return {
       ok: false,
@@ -49,6 +90,21 @@ export function validateKickoffFile(
           code: "INVALID_DOCUMENT",
           path: "kickoff",
           message: `JSON 解析失敗：${error instanceof Error ? error.message : String(error)}`,
+        },
+      ],
+      secrets: [],
+    };
+  }
+
+  if (hasForbiddenKey) {
+    return {
+      ok: false,
+      bundle: null,
+      issues: [
+        {
+          code: "INVALID_DOCUMENT",
+          path: "kickoff",
+          message: "JSON 包含不允許的保留屬性名稱（__proto__ / constructor / prototype）。",
         },
       ],
       secrets: [],

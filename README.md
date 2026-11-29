@@ -1,16 +1,25 @@
 # project-kickoff-skills
 
-零後端的 **Project Kickoff Agent Skill**。讓組長直接用自己的 AI Agent 讀取專案背景與文件，快速產出經過結構驗證與敏感資訊掃描的 `kickoff.json`，並建置成可放進 Repo 或 GitHub Pages 分享的多檔靜態 Kickoff 網站。
+> Language: **English** | [繁體中文版](README.zh-TW.md)
 
-## 核心設計
+A zero-backend **Project Kickoff Agent Skill** that lets team leads use their own AI agent to turn project notes, docs, and repository context into a validated `kickoff.json` and a multi-file static Kickoff website (`index.html`, `style.css`, `app.js`, `kickoff.json`).
 
-- **方便性**：組長不需要部署資料庫或手動填表，由 AI Agent 依 [SKILL.md](.agents/skills/project-kickoff/SKILL.md) 訪談並起草 `kickoff.json`。
-- **安全性**：資料完全留在團隊本機與既有 Repo 邊界；建置前自動執行敏感資訊掃描（阻擋常見 API Key、Token、私鑰與含密碼網址）。
-- **和一般 AI Chat 的區別**：將開工共識結構化為版本控管的 `kickoff.json`，強制區分「已採用（`accepted`）」與「待確認（`proposed`）」技術決策，並渲染出支援**角色切換、本機開工 Checklist、可複製驗收指令與預填 Issue 回報**的靜態入口網站。
+## Why a Skill Instead of Plain AI Chat or a Hosted SaaS?
 
-## 快速開始
+- **Convenience**: No database, auth server, or 20-field web form to maintain. Ask your AI agent to draft `kickoff.json` from existing project context, review the summary, and build a static site in minutes.
+- **Security & Data Boundaries**: Everything stays local inside your repository and approved AI environment. Before building, deterministic scripts validate the contract and scan for leaked secrets or unsafe commands.
+- **Beyond One-Off AI Chat**: Instead of buried chat logs, teammates get a version-controlled, role-aware onboarding portal—with clear **Adopted vs. Open Question** tech decisions, an interactive architecture flow, a local `localStorage` setup checklist, copyable verification commands, and pre-filled GitHub Issue reporting.
 
-需要 Node.js 22（>= 22.16）與 npm：
+## Security Guardrails
+
+- **Prompt-Injection & HITL Rules**: [SKILL.md](.agents/skills/project-kickoff/SKILL.md) treats repository files and notes strictly as untrusted data, forbids reading `.env*` / private keys during context gathering, and requires explicit lead approval of commands, external URLs, and adopted decisions before building.
+- **Secret & Credential Scanner**: Blocks common API keys (OpenAI, Anthropic, AWS, Google, Supabase, Stripe, GitHub, GitLab, npm, PyPI, Hugging Face, SendGrid, Slack/Discord webhooks), JWTs, private keys, `Bearer`/`Basic` headers, URL credentials/query secrets, and generic `PASSWORD=`/`API_KEY=` assignments—without echoing secret plaintext in logs.
+- **Command & URL Safety**: Rejects newlines, ANSI escapes, Unicode BiDi/invisible characters, and risky pipe-to-shell commands (`curl ... | sh`, `powershell -enc`) in copyable verification commands; restricts GitHub Issue pre-filling strictly to `https://github.com`; displays destination hostnames on external CTA buttons.
+- **Hardened Static Site & Builder**: Strict `Content-Security-Policy` and `no-referrer` meta tags, DOM-only rendering (no `innerHTML`), pathname-scoped and corruption-safe `localStorage`, symlink & unsafe-overwrite protection in `build-site.ts`, and a visible watermark banner on `--allow-draft` preview builds.
+
+## Quick Start
+
+Requires Node.js 22 (`>= 22.16.0`) and npm:
 
 ```bash
 npm install
@@ -18,28 +27,28 @@ npm run kickoff:validate -- .agents/skills/project-kickoff/examples/sample-kicko
 npm run kickoff:build -- .agents/skills/project-kickoff/examples/sample-kickoff.json kickoff-site
 ```
 
-建置完成後會在 `kickoff-site/` 產出：
+This generates four static files in `kickoff-site/`:
 - `kickoff.json`
 - `index.html`
 - `style.css`
 - `app.js`
 
-本機預覽：
+Preview locally:
 
 ```bash
 python -m http.server -d kickoff-site 8080
-# 或 npx serve kickoff-site
+# or: npx serve kickoff-site
 ```
 
-開啟 `http://127.0.0.1:8080` 即可瀏覽。
+Open `http://127.0.0.1:8080` in your browser.
 
-## 在其他專案中使用此 Skill
+## Using This Skill in Your Project
 
-1. 將 `.agents/skills/project-kickoff/`（與所需的 `src/domain/document.ts`、`src/domain/publication.ts`）放入專案，或直接以此 Repo 作為 Skill 來源。
-2. 對你的 AI Agent 說：「使用 `project-kickoff` skill 幫這個專案建立 Kickoff 網站」。
-3. Agent 會蒐集專案目標、工具與分工，產出 `kickoff.json`，跑驗證與密鑰掃描，並建置出靜態網站。
+1. Copy `.agents/skills/project-kickoff/` (along with `src/domain/document.ts` and `src/domain/publication.ts`) into your repository, or reference this repository as a skill source.
+2. Prompt your AI agent: *"Use the `project-kickoff` skill to create a Kickoff site for this project."*
+3. Review the lead summary (adopted vs. proposed tech, verbatim commands, external links), then build and host the generated static files on GitHub Pages or your internal static server.
 
-## 驗證指令
+## Verification
 
 ```bash
 npm run typecheck

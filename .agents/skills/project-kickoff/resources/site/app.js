@@ -1,8 +1,14 @@
-const STATUS_LABELS = {
+const STATUS_LABELS = Object.assign(Object.create(null), {
   accepted: "已採用",
   proposed: "待確認",
   superseded: "已取代",
-};
+});
+
+const CONTROL_AND_BIDI_REGEX = /[\x00-\x1F\x7F\u200B-\u200D\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+
+function sanitizeSingleLineCommand(raw) {
+  return String(raw ?? "").replace(CONTROL_AND_BIDI_REGEX, " ").trim();
+}
 
 function el(tag, attrs = {}, children = []) {
   const node = document.createElement(tag);
@@ -29,27 +35,51 @@ function safeExternalUrl(raw) {
   if (typeof raw !== "string" || !raw.trim()) return null;
   try {
     const parsed = new URL(raw.trim());
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      return parsed.toString();
-    }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (parsed.username || parsed.password) return null;
+    return parsed.toString();
   } catch {
     return null;
   }
-  return null;
+}
+
+function urlHostLabel(urlString) {
+  try {
+    return new URL(urlString).hostname;
+  } catch {
+    return "";
+  }
 }
 
 function storageKey(meta, suffix) {
-  const projectKey = `${meta.projectName || "kickoff"}::${meta.version || "v1"}`;
-  return `kickoff-site::${projectKey}::${suffix}`;
+  const parts = [
+    "kickoff-site",
+    encodeURIComponent(window.location.pathname || "/"),
+    encodeURIComponent(meta.projectName || "kickoff"),
+    encodeURIComponent(meta.version || "v1"),
+    suffix,
+  ];
+  return parts.join("::");
 }
 
 function loadChecklist(meta) {
+  const safe = Object.create(null);
   try {
     const raw = localStorage.getItem(storageKey(meta, "checklist"));
-    return raw ? JSON.parse(raw) : {};
+    if (!raw) return safe;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return safe;
+    }
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === "boolean") {
+        safe[key] = value;
+      }
+    }
   } catch {
-    return {};
+    return safe;
   }
+  return safe;
 }
 
 function saveChecklist(meta, state) {
@@ -80,7 +110,7 @@ function buildFeedbackHref(meta, roleName, checklistSummary) {
   const baseUrl = safeExternalUrl(meta.feedbackUrl);
   if (!baseUrl) return null;
   const url = new URL(baseUrl);
-  if (url.hostname.endsWith("github.com") && url.pathname.endsWith("/issues/new")) {
+  if (url.protocol === "https:" && url.hostname === "github.com" && url.pathname.endsWith("/issues/new")) {
     const title = `[Kickoff ${meta.version}] ${roleName ? `${roleName} ` : ""}開工回報`;
     const body = [
       `專案：${meta.projectName}`,
@@ -120,7 +150,21 @@ function renderKickoff(data) {
     el("span", { className: "badge badge-hero", text: `版本 ${meta.version}` }),
     el("span", { className: "badge badge-hero", text: `更新 ${meta.updatedAt}` }),
     el("span", { className: "badge badge-hero", text: `負責人：${meta.lead}` }),
+    meta.draft ? el("span", { className: "badge badge-proposed", text: "草稿預覽" }) : null,
   );
+
+  const draftBanner = document.getElementById("draft-banner");
+  if (draftBanner) {
+    if (meta.draft) {
+      draftBanner.hidden = false;
+      draftBanner.replaceChildren(
+        el("strong", { text: "草稿預覽模式（尚未定案）" }),
+        " — 此版本以 --allow-draft 建置，可能仍含待確認的必要技術決策或未填欄位，僅供負責人內部檢視，請勿作為正式開工依據。",
+      );
+    } else {
+      draftBanner.hidden = true;
+    }
+  }
 
   const checklist = loadChecklist(meta);
   const urlParams = new URLSearchParams(window.location.search);
@@ -174,15 +218,18 @@ function renderKickoff(data) {
       el("p", {}, [el("strong", { text: "輸入：" }), doc.scenario.input]),
       el("p", {}, [el("strong", { text: "預期輸出：" }), doc.scenario.expectedOutcome]),
       doc.scenario.verification
-        ? el("div", { className: "code-row" }, [
-            el("code", { text: doc.scenario.verification }),
-            el("button", {
-              type: "button",
-              className: "button button-subtle",
-              text: "複製驗收指令",
-              onClick: (event) => copyText(doc.scenario.verification, event.currentTarget),
-            }),
-          ])
+        ? (() => {
+            const safeCommand = sanitizeSingleLineCommand(doc.scenario.verification);
+            return el("div", { className: "code-row" }, [
+              el("code", { text: safeCommand }),
+              el("button", {
+                type: "button",
+                className: "button button-subtle",
+                text: "複製驗收指令",
+                onClick: (event) => copyText(safeCommand, event.currentTarget),
+              }),
+            ]);
+          })()
         : null,
     ]);
 
@@ -321,7 +368,13 @@ function renderKickoff(data) {
           el("p", {}, [el("strong", { text: "小練習：" }), matchedConcept.exercise]),
           refUrl
             ? el("p", { className: "small" }, [
-                el("a", { href: refUrl, target: "_blank", rel: "noreferrer", text: "官方參考文件 ↗" }),
+                el("a", {
+                  href: refUrl,
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                  title: refUrl,
+                  text: `官方參考文件（${urlHostLabel(refUrl)}） ↗`,
+                }),
               ])
             : null,
         ]),
@@ -410,7 +463,10 @@ function renderKickoff(data) {
         el("div", { className: "panel-head" }, [
           el("h3", { text: decision.name }),
           el("div", { className: "card-meta" }, [
-            el("span", { className: `badge ${badgeClass}`, text: STATUS_LABELS[decision.status] || decision.status }),
+            el("span", {
+              className: `badge ${badgeClass}`,
+              text: Object.hasOwn(STATUS_LABELS, decision.status) ? STATUS_LABELS[decision.status] : decision.status,
+            }),
             owner ? el("span", { className: "badge badge-neutral", text: `負責：${owner.name}` }) : null,
           ]),
         ]),
@@ -440,7 +496,7 @@ function renderKickoff(data) {
               { className: "card-meta small" },
               refs.map((item) =>
                 item.url
-                  ? el("a", { href: item.url, target: "_blank", rel: "noreferrer", text: `${item.raw} ↗` })
+                  ? el("a", { href: item.url, target: "_blank", rel: "noopener noreferrer", text: `${item.raw} ↗` })
                   : el("span", { className: "muted", text: item.raw }),
               ),
             )
@@ -492,24 +548,28 @@ function renderKickoff(data) {
 
     const heroButtons = [];
     if (feedbackHref) {
+      const host = urlHostLabel(feedbackHref);
       heroButtons.push(
         el("a", {
           className: "button button-primary",
           href: feedbackHref,
           target: "_blank",
-          rel: "noreferrer",
-          text: "回報開工進度／卡點 ↗",
+          rel: "noopener noreferrer",
+          title: feedbackHref,
+          text: host ? `回報開工進度／卡點（${host}） ↗` : "回報開工進度／卡點 ↗",
         }),
       );
     }
     if (repoHref) {
+      const host = urlHostLabel(repoHref);
       heroButtons.push(
         el("a", {
           className: "button",
           href: repoHref,
           target: "_blank",
-          rel: "noreferrer",
-          text: "開啟專案 Repo ↗",
+          rel: "noopener noreferrer",
+          title: repoHref,
+          text: host ? `開啟專案 Repo（${host}） ↗` : "開啟專案 Repo ↗",
         }),
       );
     }
@@ -532,7 +592,7 @@ function renderKickoff(data) {
         className: "button",
         href: "./kickoff.json",
         target: "_blank",
-        rel: "noreferrer",
+        rel: "noopener noreferrer",
         text: "檢視原始 kickoff.json",
       }),
     );

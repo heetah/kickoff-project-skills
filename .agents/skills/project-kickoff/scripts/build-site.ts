@@ -1,5 +1,5 @@
-import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname, join, parse, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { validateKickoffFile, type KickoffValidationResult } from "./validate-kickoff";
 
@@ -19,7 +19,52 @@ export interface BuildSiteResult {
   files: string[];
 }
 
+function assertNoSymlinkAncestors(targetPath: string): void {
+  const { root } = parse(targetPath);
+  const rel = relative(root, targetPath);
+  const parts = rel ? rel.split(sep).filter(Boolean) : [];
+  let current = root;
+
+  for (const part of parts) {
+    current = join(current, part);
+    if (!existsSync(current)) break;
+    if (lstatSync(current).isSymbolicLink()) {
+      throw new Error(`輸出路徑包含符號連結（symlink），已拒絕寫入：${current}`);
+    }
+  }
+}
+
+function assertSafeOutputTarget(inputPath: string, outputDir: string): void {
+  const resolvedInput = resolve(inputPath);
+  const resolvedOutput = resolve(outputDir);
+  const segments = resolvedOutput.split(sep).filter(Boolean);
+
+  if (segments.includes(".git")) {
+    throw new Error("禁止將靜態網站輸出到 .git 目錄內。");
+  }
+
+  assertNoSymlinkAncestors(resolvedOutput);
+
+  const realTemplateDir = realpathSync(SITE_TEMPLATE_DIR);
+  if (resolvedOutput === realTemplateDir || resolvedOutput === SITE_TEMPLATE_DIR) {
+    throw new Error("禁止將輸出目錄指向 Skill 內建模板目錄。");
+  }
+
+  if (join(resolvedOutput, "kickoff.json") === resolvedInput) {
+    throw new Error("輸出目錄內的 kickoff.json 會覆蓋原始輸入檔案，請指定其他輸出目錄。");
+  }
+}
+
+function assertDestinationNotSymlink(filePath: string): void {
+  if (existsSync(filePath) && lstatSync(filePath).isSymbolicLink()) {
+    throw new Error(`目標檔案是符號連結（symlink），已拒絕覆寫：${filePath}`);
+  }
+}
+
 export function buildKickoffSite(options: BuildSiteOptions): BuildSiteResult {
+  const outputDir = resolve(options.outputDir);
+  assertSafeOutputTarget(options.inputPath, outputDir);
+
   const validation = validateKickoffFile(options.inputPath, {
     allowDraft: options.allowDraft,
   });
@@ -27,22 +72,31 @@ export function buildKickoffSite(options: BuildSiteOptions): BuildSiteResult {
   if (!validation.ok || !validation.bundle) {
     return {
       validation,
-      outputDir: resolve(options.outputDir),
+      outputDir,
       files: [],
     };
   }
 
-  const outputDir = resolve(options.outputDir);
   mkdirSync(outputDir, { recursive: true });
+  assertNoSymlinkAncestors(outputDir);
+
+  const bundleToWrite = options.allowDraft
+    ? {
+        ...validation.bundle,
+        meta: { ...validation.bundle.meta, draft: true },
+      }
+    : validation.bundle;
 
   const writtenFiles: string[] = [];
   const dataPath = join(outputDir, "kickoff.json");
-  writeFileSync(dataPath, `${JSON.stringify(validation.bundle, null, 2)}\n`, "utf8");
+  assertDestinationNotSymlink(dataPath);
+  writeFileSync(dataPath, `${JSON.stringify(bundleToWrite, null, 2)}\n`, "utf8");
   writtenFiles.push(dataPath);
 
   for (const asset of SITE_ASSETS) {
     const src = join(SITE_TEMPLATE_DIR, asset);
     const dest = join(outputDir, asset);
+    assertDestinationNotSymlink(dest);
     copyFileSync(src, dest);
     writtenFiles.push(dest);
   }
@@ -65,7 +119,13 @@ function runCli(): void {
   }
 
   const [inputPath, outputDir] = positional;
-  const result = buildKickoffSite({ inputPath, outputDir, allowDraft });
+  let result: BuildSiteResult;
+  try {
+    result = buildKickoffSite({ inputPath, outputDir, allowDraft });
+  } catch (error) {
+    console.error(`安全檢查未通過：${error instanceof Error ? error.message : String(error)}`);
+    process.exit(1);
+  }
 
   if (!result.validation.ok) {
     for (const finding of result.validation.secrets) {

@@ -7,13 +7,13 @@
 ```json
 {
   "meta": {
-    "projectName": "專案名稱（必填）",
-    "tagline": "一句話說明專案目標（選填，預設空字串）",
-    "version": "v1.0.0（必填）",
-    "updatedAt": "2026-11-29（YYYY-MM-DD 或 ISO 日期，必填）",
-    "lead": "負責人名稱或角色（必填）",
-    "repoUrl": "https://github.com/org/repo（選填，空字串省略）",
-    "feedbackUrl": "https://github.com/org/repo/issues/new（選填，空字串省略）"
+    "projectName": "專案名稱（必填，最多 200 字元）",
+    "tagline": "一句話說明專案目標（選填，最多 400 字元）",
+    "version": "v1.0.0（必填，最多 64 字元）",
+    "updatedAt": "2026-11-29（必填，YYYY-MM-DD 或 ISO-8601）",
+    "lead": "負責人名稱或角色（必填，避免使用個人信箱）",
+    "repoUrl": "https://github.com/org/repo（選填，http/https 且不含帳密）",
+    "feedbackUrl": "https://github.com/org/repo/issues/new（選填，僅 https://github.com/.../issues/new 會自動預填參數）"
   },
   "document": {
     "summary": { ... },
@@ -31,67 +31,29 @@
 ## Field Rules (`document`)
 
 1. **`summary`**
-   - `problem`: What problem this project solves.
-   - `targetUsers`: Primary users or beneficiaries.
-   - `constraints`: Key technical, timeline, data, or compliance constraints.
-   - `mvpScope`: What is included in the first deliverable.
-   - `outOfScope`: Explicit non-goals to prevent scope creep.
-
+   - `problem`, `targetUsers`, `constraints`, `mvpScope`, `outOfScope`.
 2. **`scenario`** (First reproducible Demo)
-   - `scenarioId`: Stable ID (e.g. `cv-demo-v1`).
-   - `input`: Exact sample input.
-   - `expectedOutcome`: Observable output.
-   - `verification`: Command or steps to verify pass/fail.
-
+   - `scenarioId`, `input`, `expectedOutcome`, `verification`.
+   - `verification` MUST be a single-line command with no newlines, ANSI escape codes, BiDi control characters, or remote pipe-to-shell constructs (`curl ... | sh`, `powershell -enc`, etc.).
 3. **`architecture`**
-   - `nodes[]`: `{ id, name, description }` — system components or stages.
-   - `edges[]`: `{ id, fromNodeId, toNodeId, label }` — data/control flow between nodes.
-   - `primaryFlow[]`: Ordered array of edge IDs forming a single connected main path (`edge[i].toNodeId === edge[i+1].fromNodeId`).
-
-4. **`workRoles[]`**
-   - `{ id, name, responsibility }` — engineering/project roles used for the role switcher on the static site.
-
-5. **`technologyDecisions[]`**
-   - `id`: Stable kebab-case ID.
-   - `name`: Tool, framework, protocol, or standard name.
+   - `nodes[]` (max 100), `edges[]` (max 200), `primaryFlow[]` (connected edge path).
+4. **`workRoles[]`** (max 50)
+   - `{ id, name, responsibility }`.
+5. **`technologyDecisions[]`** (max 100)
    - `status`: `"accepted"` | `"proposed"` | `"superseded"`.
-   - `ownerRoleId`: Must match an ID in `workRoles`.
-   - `rationale`: Why this tool is chosen or considered.
-   - `sourceRefs[]`: Official docs or internal doc links (never invent URLs).
-   - `openQuestion`: Required if `status === "proposed"`; empty string if settled.
-   - `prerequisites[]`: Concrete setup steps teammates must complete locally.
-   - `setupRef`: Path or URL to setup instructions (e.g. `README.md`).
-
-6. **`tasks[]`**
-   - `id`, `title`, `ownerRoleId`, `nodeId`, `dependsOnIds[]`, `requiredDecisionIds[]`, `acceptance`.
-   - In strict publication mode, every decision referenced in `requiredDecisionIds` MUST have `status === "accepted"`.
-   - `dependsOnIds` must be acyclic.
-
+   - `sourceRefs[]` and `setupRef` MUST be valid `http(s)://` URLs (without inline credentials) or safe repo-relative paths (no `..` traversal or leading `/`).
+   - `openQuestion`: required if `status === "proposed"`.
+6. **`tasks[]`** (max 100)
+   - `dependsOnIds` must be acyclic; in strict publish mode, `requiredDecisionIds` must reference `"accepted"` decisions.
 7. **`template`** (optional, `null` if none)
-   - `{ templateId, pinnedRef, quickstartRef, scenarioId }`.
-   - If provided, `template.scenarioId` must match `scenario.scenarioId`.
+   - `quickstartRef` follows the same safe URL / repo-relative path rule; `scenarioId` must match `scenario.scenarioId`.
 
-## Optional `concepts[]`
+## Security & Secret Guardrails
 
-Each entry provides a concise adjacent-knowledge micro-exercise linked to an adopted technology decision:
-
-```json
-{
-  "conceptKey": "contract-testing",
-  "title": "契約測試",
-  "decisionId": "json-contract",
-  "explanation": "簡短說明為什麼這項概念有助於完成第一項任務。",
-  "exercise": "一個 10-15 分鐘內可做完的小練習。",
-  "reference": "https://docs.python.org/3/library/unittest.html"
-}
-```
-
-## Secret & Privacy Guardrails
-
-The validator scans all string values in `kickoff.json` and rejects common secret patterns:
-- OpenAI / GitHub / Slack / AWS / Google API keys & tokens
-- Private key blocks (`-----BEGIN ... PRIVATE KEY-----`)
-- Database/service URLs containing inline credentials (`postgres://user:pass@host`)
-- Bearer tokens or explicit `secret`/`password`/`token` assignments with real-looking values
-
-Use placeholder examples (e.g. `YOUR_API_KEY` or `.env.example`) when describing environment variables.
+The validator enforces:
+- **1 MiB max input size** and rejects symlinks and prototype-pollution JSON keys (`__proto__`, `constructor`, `prototype`).
+- **BiDi & Control-Char rejection**: blocks Unicode BiDi overrides and zero-width characters across all fields, and control chars / newlines in single-line command and URL fields.
+- **Secret Scanner** (scans both keys and values, never echoing secret plaintext):
+  - Private keys (PEM, PGP, PuTTY, Age)
+  - OpenAI, Anthropic, Google, AWS (`AKIA`/`ASIA`/`AROA`), Supabase (`sbp_`/`sb_secret_`), JWTs, GitHub, GitLab, Stripe (`sk_live_`/`rk_live_`/`whsec_`), npm, PyPI, Hugging Face, SendGrid, Slack/Discord tokens & webhooks
+  - Inline URL credentials (`user:pass@host` or `token@host`), sensitive URL query params (`api_key`, `token`, `password`, `sig`), `Bearer`/`Basic` headers, and generic `API_KEY=...` / `PASSWORD=...` / `SECRET=...` assignments (with placeholder allowlist like `YOUR_API_KEY`, `EXAMPLE`, `<...>`, `${...}`).

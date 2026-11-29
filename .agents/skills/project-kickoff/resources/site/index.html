@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none';">
+  <meta name="referrer" content="no-referrer">
   <title>專案 Kickoff 導覽</title>
   <link rel="stylesheet" href="./style.css">
 </head>
@@ -45,6 +47,7 @@
       </section>
     </div>
 
+    <div id="draft-banner" class="panel draft-banner" hidden role="status"></div>
     <div id="error-banner" class="panel error-banner" hidden role="alert"></div>
 
     <div id="content-grid" class="workspace-grid" hidden>
@@ -105,7 +108,7 @@
             <h3 id="aside-meta-heading">版本與來源</h3>
           </div>
           <dl id="aside-meta" class="meta-list"></dl>
-          <div id="aside-actions" class="stack-tight" style="margin-top: 1rem;"></div>
+          <div id="aside-actions" class="stack-tight aside-actions"></div>
         </section>
       </aside>
     </div>
