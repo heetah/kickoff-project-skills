@@ -1,25 +1,13 @@
 import { copyFileSync, existsSync, lstatSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, parse, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { validateKickoffFile, type KickoffValidationResult } from "./validate-kickoff";
+import { validateKickoffFile } from "./validate-kickoff.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SITE_TEMPLATE_DIR = resolve(__dirname, "..", "resources", "site");
-const SITE_ASSETS = ["index.html", "style.css", "app.js"] as const;
+const SITE_ASSETS = ["index.html", "style.css", "app.js"];
 
-export interface BuildSiteOptions {
-  inputPath: string;
-  outputDir: string;
-  allowDraft?: boolean;
-}
-
-export interface BuildSiteResult {
-  validation: KickoffValidationResult;
-  outputDir: string;
-  files: string[];
-}
-
-function assertNoSymlinkAncestors(targetPath: string): void {
+function assertNoSymlinkAncestors(targetPath) {
   const { root } = parse(targetPath);
   const rel = relative(root, targetPath);
   const parts = rel ? rel.split(sep).filter(Boolean) : [];
@@ -34,7 +22,7 @@ function assertNoSymlinkAncestors(targetPath: string): void {
   }
 }
 
-function assertSafeOutputTarget(inputPath: string, outputDir: string): void {
+function assertSafeOutputTarget(inputPath, outputDir) {
   const resolvedInput = resolve(inputPath);
   const resolvedOutput = resolve(outputDir);
   const segments = resolvedOutput.split(sep).filter(Boolean);
@@ -55,13 +43,13 @@ function assertSafeOutputTarget(inputPath: string, outputDir: string): void {
   }
 }
 
-function assertDestinationNotSymlink(filePath: string): void {
+function assertDestinationNotSymlink(filePath) {
   if (existsSync(filePath) && lstatSync(filePath).isSymbolicLink()) {
     throw new Error(`目標檔案是符號連結（symlink），已拒絕覆寫：${filePath}`);
   }
 }
 
-export function buildKickoffSite(options: BuildSiteOptions): BuildSiteResult {
+export function buildKickoffSite(options) {
   const outputDir = resolve(options.outputDir);
   assertSafeOutputTarget(options.inputPath, outputDir);
 
@@ -87,7 +75,7 @@ export function buildKickoffSite(options: BuildSiteOptions): BuildSiteResult {
       }
     : validation.bundle;
 
-  const writtenFiles: string[] = [];
+  const writtenFiles = [];
   const dataPath = join(outputDir, "kickoff.json");
   assertDestinationNotSymlink(dataPath);
   writeFileSync(dataPath, `${JSON.stringify(bundleToWrite, null, 2)}\n`, "utf8");
@@ -108,18 +96,18 @@ export function buildKickoffSite(options: BuildSiteOptions): BuildSiteResult {
   };
 }
 
-function runCli(): void {
+function runCli() {
   const args = process.argv.slice(2);
   const allowDraft = args.includes("--allow-draft");
   const positional = args.filter((arg) => !arg.startsWith("--"));
 
   if (positional.length < 2) {
-    console.error("用法：npx tsx build-site.ts <kickoff.json> <output-dir> [--allow-draft]");
+    console.error("Usage: node build-site.mjs <kickoff.json> <output-dir> [--allow-draft]");
     process.exit(1);
   }
 
   const [inputPath, outputDir] = positional;
-  let result: BuildSiteResult;
+  let result;
   try {
     result = buildKickoffSite({ inputPath, outputDir, allowDraft });
   } catch (error) {

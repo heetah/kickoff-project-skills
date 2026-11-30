@@ -9,8 +9,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"tests/**/*.test.ts\"",
-    "kickoff:validate": "tsx .agents/skills/project-kickoff/scripts/validate-kickoff.ts",
-    "kickoff:build": "tsx .agents/skills/project-kickoff/scripts/build-site.ts"
+    "kickoff:validate": "node .agents/skills/project-kickoff/scripts/validate-kickoff.mjs",
+    "kickoff:build": "node .agents/skills/project-kickoff/scripts/build-site.mjs",
+    "kickoff:install": "node scripts/install-skill.mjs"
   },
   "dependencies": {
     "zod": "4.6.7"

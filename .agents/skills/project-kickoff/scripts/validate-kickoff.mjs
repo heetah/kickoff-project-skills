@@ -1,28 +1,13 @@
 import { lstatSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import type { ValidationIssue } from "../../../../src/domain/document";
-import {
-  validateKickoffBundleSchema,
-  type BundleValidationOptions,
-  type KickoffSiteBundle,
-} from "./schema";
-import { scanForSecrets, type SecretFinding } from "./secret-scan";
+import { validateKickoffBundleSchema } from "./schema.mjs";
+import { scanForSecrets } from "./secret-scan.mjs";
 
 const MAX_INPUT_BYTES = 1024 * 1024; // 1 MiB
 const FORBIDDEN_JSON_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
-export interface KickoffValidationResult {
-  ok: boolean;
-  bundle: KickoffSiteBundle | null;
-  issues: ValidationIssue[];
-  secrets: SecretFinding[];
-}
-
-export function validateKickoffData(
-  input: unknown,
-  options: BundleValidationOptions = {},
-): KickoffValidationResult {
+export function validateKickoffData(input, options = {}) {
   const secrets = scanForSecrets(input);
   const { bundle, issues } = validateKickoffBundleSchema(input, options);
 
@@ -34,10 +19,7 @@ export function validateKickoffData(
   };
 }
 
-export function validateKickoffFile(
-  filePath: string,
-  options: BundleValidationOptions = {},
-): KickoffValidationResult {
+export function validateKickoffFile(filePath, options = {}) {
   const absolutePath = resolve(filePath);
   const linkStat = lstatSync(absolutePath);
   if (linkStat.isSymbolicLink()) {
@@ -72,7 +54,7 @@ export function validateKickoffFile(
   }
 
   const raw = readFileSync(absolutePath, "utf8");
-  let parsed: unknown;
+  let parsed;
   let hasForbiddenKey = false;
   try {
     parsed = JSON.parse(raw, (key, value) => {
@@ -114,13 +96,13 @@ export function validateKickoffFile(
   return validateKickoffData(parsed, options);
 }
 
-function runCli(): void {
+function runCli() {
   const args = process.argv.slice(2);
   const allowDraft = args.includes("--allow-draft");
   const positional = args.filter((arg) => !arg.startsWith("--"));
 
   if (positional.length < 1) {
-    console.error("用法：npx tsx validate-kickoff.ts <kickoff.json> [--allow-draft]");
+    console.error("Usage: node validate-kickoff.mjs <kickoff.json> [--allow-draft]");
     process.exit(1);
   }
 

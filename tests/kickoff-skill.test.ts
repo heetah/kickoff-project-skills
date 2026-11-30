@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { validateKickoffData, validateKickoffFile } from "../.agents/skills/project-kickoff/scripts/validate-kickoff";
-import { buildKickoffSite } from "../.agents/skills/project-kickoff/scripts/build-site";
-import { scanForSecrets } from "../.agents/skills/project-kickoff/scripts/secret-scan";
+import { validateKickoffData, validateKickoffFile } from "../.agents/skills/project-kickoff/scripts/validate-kickoff.mjs";
+import { buildKickoffSite } from "../.agents/skills/project-kickoff/scripts/build-site.mjs";
+import { scanForSecrets } from "../.agents/skills/project-kickoff/scripts/secret-scan.mjs";
+import { installSkill, resolveInstallDestinations } from "../scripts/install-skill.mjs";
 
 const samplePath = resolve(
   process.cwd(),
@@ -41,7 +43,7 @@ test("secret scanner blocks leaked credentials (keys, JWT, generic assignment, q
   );
 
   const findings = scanForSecrets(sample);
-  const rules = new Set(findings.map((finding) => finding.rule));
+  const rules = new Set(findings.map((finding: { rule: string }) => finding.rule));
   assert.ok(rules.has("OPENAI_API_KEY"));
   assert.ok(rules.has("JWT_TOKEN"));
   assert.ok(rules.has("GENERIC_SECRET_ASSIGNMENT"));
@@ -112,7 +114,7 @@ test("pending required technology blocks strict publish but allows draft preview
 
   const strictResult = validateKickoffData(sample);
   assert.equal(strictResult.ok, false);
-  assert.ok(strictResult.issues.some((issue) => issue.code === "TECHNOLOGY_PENDING"));
+  assert.ok(strictResult.issues.some((issue: { code: string }) => issue.code === "TECHNOLOGY_PENDING"));
 
   const draftResult = validateKickoffData(sample, { allowDraft: true });
   assert.equal(draftResult.ok, true);
@@ -153,5 +155,63 @@ test("buildKickoffSite emits multi-file static assets and blocks unsafe output t
     );
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("installSkill deploys standalone zero-dependency skill for Claude, Codex, Antigravity, and Cursor", async () => {
+  const tempProject = mkdtempSync(join(tmpdir(), "kickoff-portable-project-"));
+  const tempHome = mkdtempSync(join(tmpdir(), "kickoff-portable-home-"));
+  try {
+    // Verify destination resolution across mainstream agent environments
+    assert.equal(
+      resolveInstallDestinations({ target: "claude", scope: "project", projectDir: tempProject })[0],
+      join(tempProject, ".claude", "skills", "project-kickoff"),
+    );
+    assert.equal(
+      resolveInstallDestinations({ target: "cursor", scope: "project", projectDir: tempProject })[0],
+      join(tempProject, ".cursor", "skills", "project-kickoff"),
+    );
+    assert.equal(
+      resolveInstallDestinations({ target: "antigravity", scope: "global", homeDir: tempHome })[0],
+      join(tempHome, ".gemini", "config", "skills", "project-kickoff"),
+    );
+    assert.equal(
+      resolveInstallDestinations({ target: "codex", scope: "global", homeDir: tempHome })[0],
+      join(tempHome, ".codex", "skills", "project-kickoff"),
+    );
+
+    // Install into an isolated directory with NO node_modules and NO src/domain/
+    const installed = await installSkill({ target: "all", scope: "project", projectDir: tempProject });
+    assert.equal(installed.length, 3);
+
+    const claudeSkillDir = join(tempProject, ".claude", "skills", "project-kickoff");
+    const outSiteDir = join(tempProject, "generated-kickoff-site");
+
+    // Execute with plain `node` (zero npm install, zero external imports)
+    const validateOut = execFileSync(
+      process.execPath,
+      [
+        join(claudeSkillDir, "scripts", "validate-kickoff.mjs"),
+        join(claudeSkillDir, "examples", "sample-kickoff.json"),
+      ],
+      { cwd: tempProject, encoding: "utf8" },
+    );
+    assert.match(validateOut, /CV 推論 Demo/);
+
+    execFileSync(
+      process.execPath,
+      [
+        join(claudeSkillDir, "scripts", "build-site.mjs"),
+        join(claudeSkillDir, "examples", "sample-kickoff.json"),
+        outSiteDir,
+      ],
+      { cwd: tempProject, encoding: "utf8" },
+    );
+    for (const filename of ["kickoff.json", "index.html", "style.css", "app.js"]) {
+      assert.equal(existsSync(join(outSiteDir, filename)), true, `standalone build missing ${filename}`);
+    }
+  } finally {
+    rmSync(tempProject, { recursive: true, force: true });
+    rmSync(tempHome, { recursive: true, force: true });
   }
 });

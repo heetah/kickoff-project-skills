@@ -1,16 +1,3 @@
-export interface SecretFinding {
-  path: string;
-  rule: string;
-  message: string;
-}
-
-interface SecretRule {
-  rule: string;
-  precheck?: (value: string) => boolean;
-  pattern: RegExp;
-  message: string;
-}
-
 const MAX_SCAN_DEPTH = 32;
 
 const PLACEHOLDER_VALUE =
@@ -22,11 +9,15 @@ const GENERIC_ASSIGNMENT_REGEX =
 const SENSITIVE_QUERY_PARAM_REGEX =
   /[?&](?:api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|secret|sig)=([^&#\s]{8,})/gi;
 
-const SECRET_RULES: readonly SecretRule[] = [
+const SECRET_RULES = [
   {
     rule: "PRIVATE_KEY_BLOCK",
-    precheck: (value) => value.includes("-----BEGIN ") || value.includes("PuTTY-User-Key-File-") || value.includes("AGE-SECRET-KEY-1"),
-    pattern: /-----BEGIN [A-Z0-9 -]{0,40}PRIVATE KEY(?: BLOCK)?-----|PuTTY-User-Key-File-[23]:|AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}/,
+    precheck: (value) =>
+      value.includes("-----BEGIN ") ||
+      value.includes("PuTTY-User-Key-File-") ||
+      value.includes("AGE-SECRET-KEY-1"),
+    pattern:
+      /-----BEGIN [A-Z0-9 -]{0,40}PRIVATE KEY(?: BLOCK)?-----|PuTTY-User-Key-File-[23]:|AGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}/,
     message: "偵測到私鑰內容（PEM / PGP / PuTTY / Age），請移除私鑰。",
   },
   {
@@ -79,14 +70,23 @@ const SECRET_RULES: readonly SecretRule[] = [
   },
   {
     rule: "PACKAGE_OR_AI_TOKEN",
-    precheck: (value) => value.includes("npm_") || value.includes("pypi-") || value.includes("hf_") || value.includes("SG."),
-    pattern: /(?<![A-Za-z0-9])(?:npm_[A-Za-z0-9]{24,}|pypi-[A-Za-z0-9_-]{24,}|hf_[A-Za-z0-9]{24,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})(?![A-Za-z0-9_-])/,
+    precheck: (value) =>
+      value.includes("npm_") ||
+      value.includes("pypi-") ||
+      value.includes("hf_") ||
+      value.includes("SG."),
+    pattern:
+      /(?<![A-Za-z0-9])(?:npm_[A-Za-z0-9]{24,}|pypi-[A-Za-z0-9_-]{24,}|hf_[A-Za-z0-9]{24,}|SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,})(?![A-Za-z0-9_-])/,
     message: "偵測到疑似 npm / PyPI / Hugging Face / SendGrid Token，請移除憑證。",
   },
   {
     rule: "SLACK_OR_DISCORD_CREDENTIAL",
-    precheck: (value) => value.includes("xox") || value.includes("hooks.slack.com") || value.includes("discord.com/api/webhooks"),
-    pattern: /(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9-]{16,}(?![A-Za-z0-9-])|https?:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]{20,}|https?:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_-]{20,}/i,
+    precheck: (value) =>
+      value.includes("xox") ||
+      value.includes("hooks.slack.com") ||
+      value.includes("discord.com/api/webhooks"),
+    pattern:
+      /(?<![A-Za-z0-9])xox[baprs]-[A-Za-z0-9-]{16,}(?![A-Za-z0-9-])|https?:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]{20,}|https?:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/[0-9]+\/[A-Za-z0-9_-]{20,}/i,
     message: "偵測到疑似 Slack / Discord Token 或 Webhook URL，請移除憑證。",
   },
   {
@@ -109,7 +109,7 @@ const SECRET_RULES: readonly SecretRule[] = [
   },
 ];
 
-function scanString(value: string, currentPath: string, findings: SecretFinding[]): void {
+function scanString(value, currentPath, findings) {
   for (const { rule, precheck, pattern, message } of SECRET_RULES) {
     if (precheck && !precheck(value)) continue;
     if (pattern.test(value)) {
@@ -119,7 +119,7 @@ function scanString(value: string, currentPath: string, findings: SecretFinding[
 
   if (/[=:]/.test(value)) {
     GENERIC_ASSIGNMENT_REGEX.lastIndex = 0;
-    let match: RegExpExecArray | null;
+    let match;
     while ((match = GENERIC_ASSIGNMENT_REGEX.exec(value)) !== null) {
       const candidate = match[1] ?? "";
       if (!PLACEHOLDER_VALUE.test(candidate)) {
@@ -135,7 +135,7 @@ function scanString(value: string, currentPath: string, findings: SecretFinding[
 
   if (value.includes("?") || value.includes("&")) {
     SENSITIVE_QUERY_PARAM_REGEX.lastIndex = 0;
-    let match: RegExpExecArray | null;
+    let match;
     while ((match = SENSITIVE_QUERY_PARAM_REGEX.exec(value)) !== null) {
       const candidate = match[1] ?? "";
       if (!PLACEHOLDER_VALUE.test(candidate)) {
@@ -150,12 +150,7 @@ function scanString(value: string, currentPath: string, findings: SecretFinding[
   }
 }
 
-function walkValue(
-  value: unknown,
-  currentPath: string,
-  findings: SecretFinding[],
-  depth: number,
-): void {
+function walkValue(value, currentPath, findings, depth) {
   if (depth > MAX_SCAN_DEPTH) {
     findings.push({
       path: currentPath,
@@ -177,7 +172,7 @@ function walkValue(
 
   if (value && typeof value === "object") {
     for (const [key, nested] of Object.entries(value)) {
-      const keyFindings: SecretFinding[] = [];
+      const keyFindings = [];
       scanString(key, `${currentPath}.<key>`, keyFindings);
       findings.push(...keyFindings);
       const safeKeyPath = keyFindings.length > 0 ? `${currentPath}.<redacted-key>` : `${currentPath}.${key}`;
@@ -186,8 +181,8 @@ function walkValue(
   }
 }
 
-export function scanForSecrets(input: unknown): SecretFinding[] {
-  const findings: SecretFinding[] = [];
+export function scanForSecrets(input) {
+  const findings = [];
   walkValue(input, "kickoff", findings, 0);
   return findings;
 }

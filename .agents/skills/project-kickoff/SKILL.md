@@ -11,7 +11,7 @@ description: >-
 
 Help a team lead turn rough project context (notes, README, meeting minutes, or conversation) into a validated `kickoff.json` and a zero-backend multi-file static Kickoff website (`index.html`, `app.js`, `style.css`, `kickoff.json`) that lives directly inside the project repository.
 
-This skill separates **content authoring** (done by the lead's AI agent) from **structural validation, secret scanning, and site rendering** (enforced by deterministic scripts).
+This skill is **100% self-contained with zero npm dependencies** (requires only Node.js >= 20). Let `<skill-dir>` denote the directory containing this `SKILL.md` (for example `.agents/skills/project-kickoff`, `.claude/skills/project-kickoff`, `.cursor/skills/project-kickoff`, or a global skills folder).
 
 ## Core Safety & Quality Rules
 
@@ -42,10 +42,10 @@ Write `kickoff.json` (default location: `kickoff/kickoff.json` or the path reque
 
 ### Step 3: Validate & Scan for Secrets
 
-Run the validator script before reviewing or building:
+Run the zero-dependency validator script before reviewing or building:
 
 ```bash
-npx tsx .agents/skills/project-kickoff/scripts/validate-kickoff.ts <path-to-kickoff.json>
+node <skill-dir>/scripts/validate-kickoff.mjs <path-to-kickoff.json>
 ```
 
 - By default, validation enforces full publication readiness (all required fields, connected flow, acyclic tasks, no pending `proposed` tech attached as a task's `requiredDecisionIds`, safe URLs/refs, BiDi/control-char rejection, risky shell checks, and zero detected secrets).
@@ -65,13 +65,13 @@ npx tsx .agents/skills/project-kickoff/scripts/validate-kickoff.ts <path-to-kick
 After lead approval, generate the multi-file static site (`kickoff.json`, `index.html`, `app.js`, `style.css`):
 
 ```bash
-npx tsx .agents/skills/project-kickoff/scripts/build-site.ts <path-to-kickoff.json> <output-dir>
+node <skill-dir>/scripts/build-site.mjs <path-to-kickoff.json> <output-dir>
 ```
 
 Example:
 
 ```bash
-npx tsx .agents/skills/project-kickoff/scripts/build-site.ts .agents/skills/project-kickoff/examples/sample-kickoff.json kickoff-site
+node <skill-dir>/scripts/build-site.mjs <skill-dir>/examples/sample-kickoff.json kickoff-site
 ```
 
 - Pass `--allow-draft` if building a draft preview (adds a visible "Draft Preview" watermark banner to the site).
