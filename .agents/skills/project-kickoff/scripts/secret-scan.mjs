@@ -4,7 +4,28 @@ const PLACEHOLDER_VALUE =
   /^(?:your[_-]?|example[_-]?|sample[_-]?|dummy[_-]?|fake[_-]?|test[_-]?|placeholder|changeme|change[_-]me|replace[_-]me|<[^>]+>|\$\{[^}]+\}|\*+|x{4,})/i;
 
 const GENERIC_ASSIGNMENT_REGEX =
-  /(?:^|[\s,;'"])(?:[a-z0-9_.-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key|secret[_-]?key|db[_-]?password|database[_-]?password|password|passwd|pwd|secret|token))\s*[:=]\s*["']?([^\s"',;]{8,})["']?/gi;
+  /(?:^|[\s,;'"])([a-z0-9_.-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key|secret[_-]?key|db[_-]?password|database[_-]?password|password|passwd|pwd|secret|token))\s*[:=]\s*["']?([^\s"',;]{8,})["']?/gi;
+
+const FILESYSTEM_PATH_VALUE = /^(?:\/|\.\.?[\\/]|~[\\/]|[a-zA-Z]:[\\/])/;
+const SECRET_MANAGER_URI_VALUE = /^(?:op:\/\/|vault:|aws-sm:\/\/|gcp-sm:\/\/)/i;
+const BENIGN_PROSE_WORDS = new Set([
+  "required",
+  "configured",
+  "provided",
+  "generated",
+  "optional",
+  "verification",
+  "authentication",
+]);
+
+function isBenignAssignment(key, candidate) {
+  if (PLACEHOLDER_VALUE.test(candidate)) return true;
+  if (key.toLowerCase() === "pwd" && FILESYSTEM_PATH_VALUE.test(candidate)) return true;
+  if (candidate.startsWith("$(")) return true;
+  if (SECRET_MANAGER_URI_VALUE.test(candidate)) return true;
+  const normalizedWord = candidate.replace(/[.)]+$/, "").toLowerCase();
+  return BENIGN_PROSE_WORDS.has(normalizedWord);
+}
 
 const SENSITIVE_QUERY_PARAM_REGEX =
   /[?&](?:api[_-]?key|access[_-]?token|auth[_-]?token|token|password|passwd|secret|sig)=([^&#\s]{8,})/gi;
@@ -121,8 +142,9 @@ function scanString(value, currentPath, findings) {
     GENERIC_ASSIGNMENT_REGEX.lastIndex = 0;
     let match;
     while ((match = GENERIC_ASSIGNMENT_REGEX.exec(value)) !== null) {
-      const candidate = match[1] ?? "";
-      if (!PLACEHOLDER_VALUE.test(candidate)) {
+      const key = match[1] ?? "";
+      const candidate = match[2] ?? "";
+      if (!isBenignAssignment(key, candidate)) {
         findings.push({
           path: currentPath,
           rule: "GENERIC_SECRET_ASSIGNMENT",

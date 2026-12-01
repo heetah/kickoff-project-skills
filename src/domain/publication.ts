@@ -1,4 +1,57 @@
+import * as z from "zod";
 import type { KickoffDocument, KickoffTask, ValidationCode, ValidationIssue } from "./document";
+
+export const kickoffLocaleSchema = z.enum(["en", "zh-TW"]);
+export type KickoffLocale = z.infer<typeof kickoffLocaleSchema>;
+
+export const kickoffChannelSchema = z.strictObject({
+  label: z.string().min(1).max(80),
+  url: z.string().min(1).max(2048),
+});
+export type KickoffChannel = z.infer<typeof kickoffChannelSchema>;
+
+export const kickoffChangelogEntrySchema = z.strictObject({
+  version: z.string().min(1).max(64),
+  date: z.string().min(1).max(64),
+  summary: z.string().min(1).max(1000),
+});
+export type KickoffChangelogEntry = z.infer<typeof kickoffChangelogEntrySchema>;
+
+export const kickoffMetaSchema = z.strictObject({
+  projectName: z.string().min(1).max(200),
+  tagline: z.string().max(400).optional(),
+  version: z.string().min(1).max(64),
+  updatedAt: z.string().min(1).max(64),
+  lead: z.string().min(1).max(200),
+  repoUrl: z.string().max(2048).optional(),
+  feedbackUrl: z.string().max(2048).optional(),
+  draft: z.boolean().optional(),
+  locale: kickoffLocaleSchema.optional(),
+  repoBranch: z.string().max(120).optional(),
+  workflow: z.string().max(1000).optional(),
+  channels: z.array(kickoffChannelSchema).max(10).optional(),
+  changelog: z.array(kickoffChangelogEntrySchema).max(30).optional(),
+});
+export type KickoffMeta = z.infer<typeof kickoffMetaSchema>;
+
+export type PublicationDocument = Omit<KickoffDocument, "template"> & {
+  template?: KickoffDocument["template"];
+};
+
+export interface KickoffConcept {
+  conceptKey: string;
+  title: string;
+  decisionId: string;
+  explanation: string;
+  exercise: string;
+  reference?: string;
+}
+
+export interface KickoffBundle {
+  meta: KickoffMeta;
+  document: PublicationDocument;
+  concepts?: KickoffConcept[];
+}
 
 function cyclicTaskIds(tasks: Map<string, KickoffTask>): string[] {
   const outstandingCount = new Map<string, number>();
@@ -34,7 +87,7 @@ function cyclicTaskIds(tasks: Map<string, KickoffTask>): string[] {
   return [...outstandingCount.keys()];
 }
 
-export function validateForPublication(document: KickoffDocument): ValidationIssue[] {
+export function validateForPublication(document: PublicationDocument): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const { summary, scenario, architecture, workRoles, technologyDecisions, tasks, template } = document;
 
@@ -165,9 +218,7 @@ export function validateForPublication(document: KickoffDocument): ValidationIss
     issue("CYCLIC_DEPENDENCY", "tasks", `下列任務受循環依賴阻擋：${blockedByCycles.join("、")}。`);
   }
 
-  if (!template) {
-    issue("REQUIRED_FIELD", "template", "請提供受管理且已固定版本的模板。");
-  } else {
+  if (template) {
     requireText(template.templateId, "template.templateId");
     requireText(template.pinnedRef, "template.pinnedRef");
     requireText(template.quickstartRef, "template.quickstartRef");

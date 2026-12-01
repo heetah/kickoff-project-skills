@@ -4,11 +4,12 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.16.0"
+    "node": ">=20.0.0"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"tests/**/*.test.ts\"",
+    "kickoff:init": "node .agents/skills/project-kickoff/scripts/init-kickoff.mjs",
     "kickoff:validate": "node .agents/skills/project-kickoff/scripts/validate-kickoff.mjs",
     "kickoff:build": "node .agents/skills/project-kickoff/scripts/build-site.mjs",
     "kickoff:install": "node scripts/install-skill.mjs"

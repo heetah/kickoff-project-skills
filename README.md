@@ -14,16 +14,27 @@ Copy and send this prompt to **Claude, Codex, Antigravity, or Cursor**:
 
 The skill folder `.agents/skills/project-kickoff/` is **100% self-contained with zero npm dependencies** (requires only Node.js `>= 20`). To install it for the user:
 
-1. Clone this repository to a temporary directory (or fetch its archive):
+1. Clone this repository to a temporary directory and run the zero-dependency installer (copies `.agents/skills/project-kickoff/` and runs an automatic self-check), then remove the temporary clone:
+
+   **macOS / Linux (bash / zsh):**
    ```bash
-   git clone --depth 1 https://github.com/heetah/kickoff-project-skills.git /tmp/kickoff-project-skills
+   TMP_DIR=$(mktemp -d)
+   git clone --depth 1 https://github.com/heetah/kickoff-project-skills.git "$TMP_DIR"
+   node "$TMP_DIR/scripts/install-skill.mjs" --target <agent> --project-dir <user-project-dir>
+   rm -rf "$TMP_DIR"
    ```
-2. Run the zero-dependency installer for the active agent environment (copies `.agents/skills/project-kickoff/` and runs an automatic self-check):
-   ```bash
-   node /tmp/kickoff-project-skills/scripts/install-skill.mjs --target <agent> --project-dir <user-project-dir>
+
+   **Windows (PowerShell):**
+   ```powershell
+   $tmpDir = Join-Path $env:TEMP "kickoff-project-skills-$(Get-Random)"
+   git clone --depth 1 https://github.com/heetah/kickoff-project-skills.git $tmpDir
+   node "$tmpDir\scripts\install-skill.mjs" --target <agent> --project-dir <user-project-dir>
+   Remove-Item -Recurse -Force $tmpDir
    ```
-   Add `--global` to install into the user's machine-wide skills directory instead of the current project.
-3. Remove the temporary clone (`/tmp/kickoff-project-skills`).
+
+   Add `--global` to install into the user's machine-wide skills directory instead of the current project. The installer refuses to overwrite non-empty unrelated directories unless `--force` is passed, and always blocks `.git`, `package.json`, and source/repository ancestor paths.
+
+> **Shared repositories tip**: Prefer installing to a single target—especially `--target agents` (`.agents/skills/project-kickoff`, the cross-tool standard path)—rather than `--target all` when committing skills into a shared repository, so teammates do not have to maintain duplicate copies across `.agents/`, `.claude/`, and `.cursor/`.
 
 | Agent Environment | `--target` | Project-Level Path | Global Path (`--global`) |
 | --- | --- | --- | --- |
@@ -57,12 +68,24 @@ node <installed-skill-dir>/scripts/validate-kickoff.mjs <installed-skill-dir>/ex
 Requires only Node.js `>= 20` (no `npm install` needed to run the skill):
 
 ```bash
+# Scaffold a new kickoff.json (supports --locale en or zh-TW)
+node .agents/skills/project-kickoff/scripts/init-kickoff.mjs kickoff/kickoff.json --locale en
+
+# Validate the bilingual examples (zh-TW or en)
 node .agents/skills/project-kickoff/scripts/validate-kickoff.mjs .agents/skills/project-kickoff/examples/sample-kickoff.json
-node .agents/skills/project-kickoff/scripts/build-site.mjs .agents/skills/project-kickoff/examples/sample-kickoff.json kickoff-site
+node .agents/skills/project-kickoff/scripts/validate-kickoff.mjs .agents/skills/project-kickoff/examples/sample-kickoff.en.json
+
+# Build a multi-file static site, or pass --single-file for one self-contained HTML file
+node .agents/skills/project-kickoff/scripts/build-site.mjs .agents/skills/project-kickoff/examples/sample-kickoff.en.json kickoff-site
+node .agents/skills/project-kickoff/scripts/build-site.mjs .agents/skills/project-kickoff/examples/sample-kickoff.en.json kickoff-single --single-file
+
 python -m http.server -d kickoff-site 8080
 ```
 
-Open `http://127.0.0.1:8080` in your browser.
+Open `http://127.0.0.1:8080` in your browser (or open `kickoff-single/index.html` directly for air-gapped sharing).
+
+- **Bilingual UI & Schema**: Set `meta.locale` to `"en"` or `"zh-TW"` (see [kickoff.schema.json](.agents/skills/project-kickoff/references/kickoff.schema.json) and [schema-guide.md](.agents/skills/project-kickoff/references/schema-guide.md)).
+- **Target Repo CI & GitHub Pages**: Copy [kickoff-pages.yml](.agents/skills/project-kickoff/references/kickoff-pages.yml) to `.github/workflows/kickoff-pages.yml` in a target repository to validate PRs and auto-publish to GitHub Pages on `main`.
 
 ## Development & Test Suite
 
@@ -72,5 +95,6 @@ For contributors working on this repository:
 npm ci
 npm run typecheck
 npm test
+npm run kickoff:init -- /tmp/demo-kickoff.json
 npm run kickoff:validate -- .agents/skills/project-kickoff/examples/sample-kickoff.json
 ```

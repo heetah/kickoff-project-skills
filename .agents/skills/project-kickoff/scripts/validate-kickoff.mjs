@@ -19,9 +19,39 @@ export function validateKickoffData(input, options = {}) {
   };
 }
 
+function fileReadErrorResult(message) {
+  return {
+    ok: false,
+    bundle: null,
+    issues: [
+      {
+        code: "FILE_READ_ERROR",
+        path: "kickoff",
+        message,
+      },
+    ],
+    secrets: [],
+  };
+}
+
+function formatFsErrorMessage(error, absolutePath) {
+  const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+  if (code === "ENOENT") {
+    return `找不到輸入檔案：${absolutePath}`;
+  }
+  const detail = error instanceof Error ? error.message : String(error);
+  return `無法讀取輸入檔案（${code ?? "IO_ERROR"}）：${detail}`;
+}
+
 export function validateKickoffFile(filePath, options = {}) {
   const absolutePath = resolve(filePath);
-  const linkStat = lstatSync(absolutePath);
+  let linkStat;
+  try {
+    linkStat = lstatSync(absolutePath);
+  } catch (error) {
+    return fileReadErrorResult(formatFsErrorMessage(error, absolutePath));
+  }
+
   if (linkStat.isSymbolicLink()) {
     return {
       ok: false,
@@ -37,7 +67,17 @@ export function validateKickoffFile(filePath, options = {}) {
     };
   }
 
-  const fileStat = statSync(absolutePath);
+  let fileStat;
+  try {
+    fileStat = statSync(absolutePath);
+  } catch (error) {
+    return fileReadErrorResult(formatFsErrorMessage(error, absolutePath));
+  }
+
+  if (!fileStat.isFile()) {
+    return fileReadErrorResult(`輸入路徑並非一般檔案：${absolutePath}`);
+  }
+
   if (fileStat.size > MAX_INPUT_BYTES) {
     return {
       ok: false,
@@ -53,7 +93,12 @@ export function validateKickoffFile(filePath, options = {}) {
     };
   }
 
-  const raw = readFileSync(absolutePath, "utf8");
+  let raw;
+  try {
+    raw = readFileSync(absolutePath, "utf8");
+  } catch (error) {
+    return fileReadErrorResult(formatFsErrorMessage(error, absolutePath));
+  }
   let parsed;
   let hasForbiddenKey = false;
   try {

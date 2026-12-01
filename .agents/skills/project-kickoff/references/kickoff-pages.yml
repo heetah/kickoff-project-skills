@@ -1,0 +1,68 @@
+# Copy this file to `.github/workflows/kickoff-pages.yml` in your target repository.
+# Prerequisites:
+#   1. The `project-kickoff` skill is installed at `.agents/skills/project-kickoff`.
+#   2. Your kickoff bundle lives at `kickoff/kickoff.json`.
+#   3. In GitHub repo Settings -> Pages, set Source to "GitHub Actions".
+
+name: Validate & Publish Kickoff Site
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "kickoff-pages"
+  cancel-in-progress: false
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate kickoff.json (strict publish mode & secret scan)
+        run: node .agents/skills/project-kickoff/scripts/validate-kickoff.mjs kickoff/kickoff.json
+
+      - name: Build static Kickoff site
+        run: node .agents/skills/project-kickoff/scripts/build-site.mjs kickoff/kickoff.json dist-kickoff
+
+      - name: Configure GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-kickoff
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -14,16 +14,27 @@
 
 `.agents/skills/project-kickoff/` 資料夾**完全自包含、零 npm 依賴**（只需 Node.js `>= 20`）。Agent 讀到此 Repo 後可依下列步驟自動整理進系統：
 
-1. 暫存 clone 本倉庫（或下載壓縮檔）：
+1. 建立暫存目錄並 clone 本倉庫、執行零依賴安裝腳本（會複製 `.agents/skills/project-kickoff/` 並執行自動自我驗證），最後清除暫存目錄：
+
+   **macOS / Linux（bash / zsh）：**
    ```bash
-   git clone --depth 1 https://github.com/heetah/kickoff-project-skills.git /tmp/kickoff-project-skills
+   TMP_DIR=$(mktemp -d)
+   git clone --depth 1 https://github.com/heetah/kickoff-project-skills.git "$TMP_DIR"
+   node "$TMP_DIR/scripts/install-skill.mjs" --target <agent> --project-dir <使用者專案路徑>
+   rm -rf "$TMP_DIR"
    ```
-2. 執行零依賴安裝腳本（會自動複製 `.agents/skills/project-kickoff/` 並對安裝後的副本執行自我驗證）：
-   ```bash
-   node /tmp/kickoff-project-skills/scripts/install-skill.mjs --target <agent> --project-dir <使用者專案路徑>
+
+   **Windows（PowerShell）：**
+   ```powershell
+   $tmpDir = Join-Path $env:TEMP "kickoff-project-skills-$(Get-Random)"
+   git clone --depth 1 https://github.com/heetah/kickoff-project-skills.git $tmpDir
+   node "$tmpDir\scripts\install-skill.mjs" --target <agent> --project-dir <使用者專案路徑>
+   Remove-Item -Recurse -Force $tmpDir
    ```
-   若要安裝到全域（所有專案共用），加上 `--global`。
-3. 刪除暫存目錄 `/tmp/kickoff-project-skills`。
+
+   若要安裝到全域（所有專案共用），加上 `--global`。安裝器預設會拒絕覆寫非空的非 Skill 目錄（除非明確加上 `--force`），且永遠封鎖 `.git`、`package.json` 以及本 Skill 來源／倉庫上層目錄。
+
+> **多人共用倉庫建議**：在團隊共用的 Git 倉庫中，建議只安裝到單一目標——尤其是 `--target agents`（`.agents/skills/project-kickoff` 跨工具開放標準路徑）——而不是 `--target all`，避免在 `.agents/`、`.claude/` 與 `.cursor/` 同時提交多份重複檔案。
 
 | Agent 環境 | `--target` | 專案層級路徑 | 全域路徑（`--global`） |
 | --- | --- | --- | --- |
@@ -57,12 +68,24 @@ node <已安裝的-skill-目錄>/scripts/validate-kickoff.mjs <已安裝的-skil
 只需 Node.js `>= 20`：
 
 ```bash
+# 產生新的 kickoff.json 起手模板（支援 --locale en 或 zh-TW）
+node .agents/skills/project-kickoff/scripts/init-kickoff.mjs kickoff/kickoff.json --locale zh-TW
+
+# 驗證雙語範例（繁體中文或英文）
 node .agents/skills/project-kickoff/scripts/validate-kickoff.mjs .agents/skills/project-kickoff/examples/sample-kickoff.json
+node .agents/skills/project-kickoff/scripts/validate-kickoff.mjs .agents/skills/project-kickoff/examples/sample-kickoff.en.json
+
+# 建置多檔靜態網站，或加上 --single-file 產出單檔離線 HTML
 node .agents/skills/project-kickoff/scripts/build-site.mjs .agents/skills/project-kickoff/examples/sample-kickoff.json kickoff-site
+node .agents/skills/project-kickoff/scripts/build-site.mjs .agents/skills/project-kickoff/examples/sample-kickoff.json kickoff-single --single-file
+
 python -m http.server -d kickoff-site 8080
 ```
 
-開啟 `http://127.0.0.1:8080` 即可瀏覽。
+開啟 `http://127.0.0.1:8080` 即可瀏覽（或直接開啟 `kickoff-single/index.html` 進行離線／通訊軟體分享）。
+
+- **雙語介面與 Schema**：透過 `meta.locale` 切換 `"en"` 或 `"zh-TW"`（完整欄位定義請見 [kickoff.schema.json](.agents/skills/project-kickoff/references/kickoff.schema.json) 與 [schema-guide.md](.agents/skills/project-kickoff/references/schema-guide.md)）。
+- **目標 Repo CI 與 GitHub Pages**：可將 [kickoff-pages.yml](.agents/skills/project-kickoff/references/kickoff-pages.yml) 複製到目標倉庫的 `.github/workflows/kickoff-pages.yml`，在 PR 自動驗證並於 `main` 自動發佈到 GitHub Pages。
 
 ## 開發與測試
 
@@ -72,5 +95,6 @@ python -m http.server -d kickoff-site 8080
 npm ci
 npm run typecheck
 npm test
+npm run kickoff:init -- /tmp/demo-kickoff.json
 npm run kickoff:validate -- .agents/skills/project-kickoff/examples/sample-kickoff.json
 ```

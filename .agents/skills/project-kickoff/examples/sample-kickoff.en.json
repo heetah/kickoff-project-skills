@@ -1,0 +1,254 @@
+{
+  "meta": {
+    "projectName": "Edge Telemetry Gateway",
+    "tagline": "Align ingestion, storage, and verification engineers on one reproducible event pipeline from day one.",
+    "version": "v1.2.0",
+    "updatedAt": "2026-11-29",
+    "lead": "Platform Tech Lead",
+    "repoUrl": "https://github.com/example/edge-telemetry-gateway",
+    "feedbackUrl": "https://github.com/example/edge-telemetry-gateway/issues/new",
+    "locale": "en",
+    "repoBranch": "develop",
+    "workflow": "Branch feature/<topic> from develop, pass the local replay verification command, and open a PR for review before merging to main.",
+    "channels": [
+      {
+        "label": "Engineering Wiki",
+        "url": "https://github.com/example/edge-telemetry-gateway/wiki"
+      },
+      {
+        "label": "Team Discussions",
+        "url": "https://github.com/example/edge-telemetry-gateway/discussions"
+      }
+    ],
+    "changelog": [
+      {
+        "version": "v1.2.0",
+        "date": "2026-11-29",
+        "summary": "Added dead-letter routing branch and deterministic NDJSON replay verification."
+      },
+      {
+        "version": "v1.0.0",
+        "date": "2026-11-15",
+        "summary": "Initial telemetry envelope contract, synthetic fixtures, and role breakdown."
+      }
+    ]
+  },
+  "document": {
+    "summary": {
+      "problem": "Field sensors emit inconsistent payloads, blocking downstream storage and dashboard work until ingestion and schema contracts are verified end-to-end.",
+      "targetUsers": "Ingestion, storage, and verification engineers",
+      "constraints": "Run locally with synthetic NDJSON fixtures and zero cloud credentials; keep core schema validation dependency-free.",
+      "mvpScope": "Parse synthetic sensor events, validate against the v1 envelope schema, persist normalized records, and route malformed events to a local dead-letter log.",
+      "outOfScope": "Production TLS termination, multi-region replication, and historical backfill jobs."
+    },
+    "scenario": {
+      "scenarioId": "telemetry-replay-v1",
+      "input": "Synthetic NDJSON fixture containing 5 valid sensor events and 1 malformed payload (fixtures/events.ndjson)",
+      "expectedOutcome": "Gateway writes 5 normalized records to out/accepted.ndjson, logs 1 dead-letter entry, and exits 0.",
+      "verification": "node scripts/verify-replay.mjs fixtures/events.ndjson"
+    },
+    "architecture": {
+      "nodes": [
+        {
+          "id": "sensor-feed",
+          "name": "Synthetic Sensor Feed",
+          "description": "Reads pinned NDJSON telemetry fixtures without external broker dependencies."
+        },
+        {
+          "id": "ingest-validator",
+          "name": "Ingest & Envelope Validator",
+          "description": "Parses JSON lines, validates required v1 envelope fields, and splits valid vs. malformed payloads."
+        },
+        {
+          "id": "event-store",
+          "name": "Normalized Event Store",
+          "description": "Persists validated sensor records into a local SQLite WAL database."
+        },
+        {
+          "id": "dead-letter",
+          "name": "Dead-Letter Queue Log",
+          "description": "Captures malformed payloads with structured error codes for replay inspection."
+        },
+        {
+          "id": "metrics-view",
+          "name": "Metrics Summary View",
+          "description": "Emits accepted and rejected event counts for smoke-test verification."
+        }
+      ],
+      "edges": [
+        {
+          "id": "feed-to-ingest",
+          "fromNodeId": "sensor-feed",
+          "toNodeId": "ingest-validator",
+          "label": "Raw NDJSON stream"
+        },
+        {
+          "id": "ingest-to-store",
+          "fromNodeId": "ingest-validator",
+          "toNodeId": "event-store",
+          "label": "Validated v1 events"
+        },
+        {
+          "id": "store-to-metrics",
+          "fromNodeId": "event-store",
+          "toNodeId": "metrics-view",
+          "label": "Persisted event totals"
+        },
+        {
+          "id": "ingest-to-dlq",
+          "fromNodeId": "ingest-validator",
+          "toNodeId": "dead-letter",
+          "label": "Malformed payloads (branch)"
+        },
+        {
+          "id": "dlq-to-metrics",
+          "fromNodeId": "dead-letter",
+          "toNodeId": "metrics-view",
+          "label": "Rejection counters (branch)"
+        }
+      ],
+      "primaryFlow": [
+        "feed-to-ingest",
+        "ingest-to-store",
+        "store-to-metrics"
+      ]
+    },
+    "workRoles": [
+      {
+        "id": "ingestion",
+        "name": "Ingestion Engineer",
+        "responsibility": "Maintain NDJSON streaming parser, v1 envelope validation, and dead-letter isolation."
+      },
+      {
+        "id": "storage",
+        "name": "Storage Engineer",
+        "responsibility": "Own local SQLite WAL persistence and deterministic rollup query contracts."
+      },
+      {
+        "id": "verification",
+        "name": "Verification Engineer",
+        "responsibility": "Maintain clean-environment replay tests and verify onboarding prerequisites."
+      }
+    ],
+    "technologyDecisions": [
+      {
+        "id": "ndjson-envelope",
+        "name": "NDJSON v1 Event Envelope",
+        "status": "accepted",
+        "ownerRoleId": "ingestion",
+        "rationale": "Line-delimited JSON enables streaming validation and reproducible fixture diffs without binary tooling.",
+        "sourceRefs": [
+          "https://jsonlines.org/"
+        ],
+        "openQuestion": "",
+        "prerequisites": [
+          "Verify Node.js >= 20 is installed locally (run node --version)",
+          "Confirm fixtures/events.ndjson exists on the develop branch"
+        ],
+        "setupRef": "docs/envelope-setup.md"
+      },
+      {
+        "id": "sqlite-wal",
+        "name": "Local SQLite WAL Storage",
+        "status": "accepted",
+        "ownerRoleId": "storage",
+        "rationale": "Zero-server file database with WAL mode keeps local replay fast and deterministic.",
+        "sourceRefs": [
+          "https://www.sqlite.org/wal.html"
+        ],
+        "openQuestion": "",
+        "prerequisites": [
+          "Confirm SQLite CLI >= 3.35 is available (run sqlite3 --version)",
+          "Check write permissions in the local out/ directory"
+        ],
+        "setupRef": "docs/storage-setup.md"
+      },
+      {
+        "id": "otel-export",
+        "name": "OpenTelemetry Collector Export",
+        "status": "proposed",
+        "ownerRoleId": "verification",
+        "rationale": "Planned for Phase 2 production observability.",
+        "sourceRefs": [
+          "https://opentelemetry.io/docs/specs/otel/"
+        ],
+        "openQuestion": "Confirm whether Phase 2 will export OTLP over HTTP/protobuf or gRPC before wiring production sinks.",
+        "prerequisites": [],
+        "setupRef": ""
+      }
+    ],
+    "tasks": [
+      {
+        "id": "implement-validator",
+        "title": "Implement v1 envelope validator and DLQ branch",
+        "ownerRoleId": "ingestion",
+        "nodeId": "ingest-validator",
+        "dependsOnIds": [],
+        "requiredDecisionIds": [
+          "ndjson-envelope"
+        ],
+        "acceptance": "Validates 5 good records and isolates 1 malformed payload into dead-letter output without crashing."
+      },
+      {
+        "id": "persist-normalized",
+        "title": "Persist validated events to SQLite WAL store",
+        "ownerRoleId": "storage",
+        "nodeId": "event-store",
+        "dependsOnIds": [
+          "implement-validator"
+        ],
+        "requiredDecisionIds": [
+          "ndjson-envelope",
+          "sqlite-wal"
+        ],
+        "acceptance": "Writes normalized records idempotently and returns accurate per-sensor counts."
+      },
+      {
+        "id": "verify-replay-suite",
+        "title": "Run clean-environment replay verification",
+        "ownerRoleId": "verification",
+        "nodeId": "metrics-view",
+        "dependsOnIds": [
+          "persist-normalized"
+        ],
+        "requiredDecisionIds": [
+          "ndjson-envelope",
+          "sqlite-wal"
+        ],
+        "acceptance": "Single-line verification command passes on a fresh clone with zero manual edits."
+      }
+    ],
+    "template": {
+      "templateId": "edge-telemetry-starter",
+      "pinnedRef": "v1.2.0",
+      "quickstartRef": "docs/quickstart.md",
+      "scenarioId": "telemetry-replay-v1"
+    }
+  },
+  "concepts": [
+    {
+      "conceptKey": "ndjson-streaming",
+      "title": "Line-Delimited JSON Streaming",
+      "decisionId": "ndjson-envelope",
+      "explanation": "Parsing one JSON object per line allows invalid records to be isolated without aborting the entire batch.",
+      "exercise": "Inspect fixtures/events.ndjson and identify which line fails v1 envelope validation before running the replay script.",
+      "reference": "https://jsonlines.org/"
+    },
+    {
+      "conceptKey": "dead-letter-isolation",
+      "title": "Dead-Letter Queue Isolation",
+      "decisionId": "ndjson-envelope",
+      "explanation": "Routing malformed payloads to a separate log preserves auditability while keeping the primary ingestion path moving.",
+      "exercise": "Append a synthetic event missing the timestamp field to a temporary copy of the fixture and confirm it lands in the dead-letter output.",
+      "reference": "https://nodejs.org/api/fs.html"
+    },
+    {
+      "conceptKey": "sqlite-wal-mode",
+      "title": "SQLite Write-Ahead Logging (WAL)",
+      "decisionId": "sqlite-wal",
+      "explanation": "WAL mode allows concurrent reads while writes append sequentially, avoiding lock contention during smoke tests.",
+      "exercise": "Run PRAGMA journal_mode; against the local replay database to verify WAL mode is active.",
+      "reference": "https://www.sqlite.org/wal.html"
+    }
+  ]
+}

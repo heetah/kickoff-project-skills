@@ -206,6 +206,12 @@ a { color: inherit; text-underline-offset: 0.18em; }
   padding: 0.25rem 0.65rem;
   font-size: 0.84rem;
 }
+.button-copy {
+  min-height: 1.75rem;
+  padding: 0.16rem 0.55rem;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+}
 
 .summary-grid {
   display: grid;
@@ -282,9 +288,161 @@ a { color: inherit; text-underline-offset: 0.18em; }
   width: 1.05rem;
   height: 1.05rem;
   accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.check-label {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .checklist li.checked .check-label {
   text-decoration: line-through;
+  color: var(--ink-muted);
+}
+
+.prereq-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.prereq-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.48rem 0.68rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--paper);
+}
+.prereq-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.edge-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.edge-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  padding: 0.5rem 0.72rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--paper);
+  font-size: 0.9rem;
+}
+.edge-node {
+  padding: 0.16rem 0.55rem;
+  border-radius: 0.45rem;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  font-weight: 620;
+}
+.edge-node.owned {
+  border-color: var(--accent);
+  background: var(--sage);
+  color: var(--sage-ink);
+}
+.edge-arrow {
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.node-edges {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--line);
+}
+.node-edge-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+.node-edge-dir {
+  font-weight: 600;
+  color: var(--ink);
+}
+.badge-primary {
+  background: var(--sage);
+  color: var(--sage-ink);
+  font-size: 0.74rem;
+  padding: 0.1rem 0.48rem;
+}
+.badge-branch {
+  background: var(--mist);
+  color: var(--ink-muted);
+  font-size: 0.74rem;
+  padding: 0.1rem 0.48rem;
+}
+
+.changelog-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.changelog-entry {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--paper);
+  display: grid;
+  gap: 0.35rem;
+}
+.changelog-head {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.channel-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.channel-item {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.68rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--canvas);
+}
+.channel-link {
+  font-weight: 620;
+  color: var(--accent);
+  text-decoration: none;
+}
+.channel-link:hover {
+  text-decoration: underline;
+}
+
+.workflow-list {
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.92rem;
+}
+.workflow-row {
+  display: grid;
+  gap: 0.12rem;
+}
+.workflow-row dt {
+  font-size: 0.8rem;
+  font-weight: 700;
   color: var(--ink-muted);
 }
 

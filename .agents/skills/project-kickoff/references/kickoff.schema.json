@@ -1,0 +1,596 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/heetah/kickoff-project-skills/blob/main/.agents/skills/project-kickoff/references/kickoff.schema.json",
+  "title": "Project Kickoff Bundle",
+  "description": "Canonical JSON Schema (Draft 2020-12) for kickoff.json bundles consumed by validate-kickoff.mjs and build-site.mjs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["meta", "document"],
+  "properties": {
+    "meta": {
+      "$ref": "#/$defs/meta"
+    },
+    "document": {
+      "$ref": "#/$defs/document"
+    },
+    "concepts": {
+      "type": "array",
+      "description": "Optional onboarding micro-exercises linked to adopted technology decisions.",
+      "maxItems": 50,
+      "items": {
+        "$ref": "#/$defs/concept"
+      }
+    }
+  },
+  "$defs": {
+    "isoDate": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2}))?$"
+    },
+    "optionalHttpUrl": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^(?:|https?://[^\\s/@]+(?:/.*)?)$",
+      "description": "Empty string or an http(s):// URL without inline credentials."
+    },
+    "safeRefOrUrl": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "Empty string, http(s):// URL without inline credentials, or safe repo-relative path (no leading slash, backslashes, or '..' segments)."
+    },
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectName", "version", "updatedAt", "lead"],
+      "properties": {
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Project display name."
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional one-sentence project summary."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Kickoff document version (e.g. v1.0.0)."
+        },
+        "updatedAt": {
+          "$ref": "#/$defs/isoDate",
+          "description": "Last updated date in YYYY-MM-DD or ISO-8601 format."
+        },
+        "lead": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Project lead name or role (avoid personal emails or phone numbers)."
+        },
+        "repoUrl": {
+          "$ref": "#/$defs/optionalHttpUrl",
+          "description": "Optional repository URL (http/https, no inline credentials)."
+        },
+        "feedbackUrl": {
+          "$ref": "#/$defs/optionalHttpUrl",
+          "description": "Optional feedback URL; https://github.com/<owner>/<repo>/issues/new enables pre-filled issue reporting."
+        },
+        "draft": {
+          "type": "boolean",
+          "description": "Optional draft preview flag; automatically set to true by build-site.mjs --allow-draft."
+        },
+        "locale": {
+          "type": "string",
+          "enum": ["en", "zh-TW"],
+          "description": "UI and document language locale ('en' or 'zh-TW')."
+        },
+        "repoBranch": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Default or integration branch name for contributors (e.g. main, develop)."
+        },
+        "workflow": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Concise team collaboration and PR workflow summary."
+        },
+        "channels": {
+          "type": "array",
+          "maxItems": 10,
+          "description": "Optional team communication or documentation links.",
+          "items": {
+            "$ref": "#/$defs/channel"
+          }
+        },
+        "changelog": {
+          "type": "array",
+          "maxItems": 30,
+          "description": "Optional revision history entries for the kickoff document.",
+          "items": {
+            "$ref": "#/$defs/changelogEntry"
+          }
+        }
+      }
+    },
+    "channel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "url"],
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "pattern": "^https?://[^\\s/@]+(?:/.*)?$"
+        }
+      }
+    },
+    "changelogEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "date", "summary"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Release or update date (recommended: YYYY-MM-DD)."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "summary",
+        "scenario",
+        "architecture",
+        "workRoles",
+        "technologyDecisions",
+        "tasks"
+      ],
+      "properties": {
+        "summary": {
+          "$ref": "#/$defs/summary"
+        },
+        "scenario": {
+          "$ref": "#/$defs/scenario"
+        },
+        "architecture": {
+          "$ref": "#/$defs/architecture"
+        },
+        "workRoles": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/workRole"
+          }
+        },
+        "technologyDecisions": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/technologyDecision"
+          }
+        },
+        "tasks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/task"
+          }
+        },
+        "template": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/template" }
+          ],
+          "description": "Optional pinned starter template metadata (or null if unused)."
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["problem", "targetUsers", "constraints", "mvpScope", "outOfScope"],
+      "properties": {
+        "problem": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "targetUsers": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "constraints": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Optional non-empty constraints; pass empty string if none."
+        },
+        "mvpScope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "outOfScope": {
+          "type": "string",
+          "maxLength": 4000,
+          "description": "Optional explicit non-goals; pass empty string if none."
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenarioId", "input", "expectedOutcome", "verification"],
+      "properties": {
+        "scenarioId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "input": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "expectedOutcome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "verification": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "pattern": "^[^\\r\\n\\u0000-\\u001F\\u007F]+$",
+          "description": "Single-line verification command without newlines, ANSI escapes, or pipe-to-shell constructs."
+        }
+      }
+    },
+    "architecture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "edges", "primaryFlow"],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/architectureNode"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/architectureEdge"
+          }
+        },
+        "primaryFlow": {
+          "type": "array",
+          "maxItems": 200,
+          "description": "Ordered list of edge IDs forming a connected primary path.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      }
+    },
+    "architectureNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "description"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      }
+    },
+    "architectureEdge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "fromNodeId", "toNodeId", "label"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "fromNodeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "toNodeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "workRole": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "responsibility"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "responsibility": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "technologyDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "status",
+        "ownerRoleId",
+        "rationale",
+        "sourceRefs",
+        "openQuestion",
+        "prerequisites",
+        "setupRef"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proposed", "accepted", "superseded"]
+        },
+        "ownerRoleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "rationale": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Required when status is 'accepted'."
+        },
+        "sourceRefs": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/safeRefOrUrl"
+          }
+        },
+        "openQuestion": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Required when status is 'proposed'."
+        },
+        "prerequisites": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "setupRef": {
+          "$ref": "#/$defs/safeRefOrUrl",
+          "description": "Required when status is 'accepted'."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "status": { "const": "accepted" } },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "rationale": { "minLength": 1 },
+              "setupRef": { "minLength": 1 }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "status": { "const": "proposed" } },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": {
+              "openQuestion": { "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "ownerRoleId",
+        "nodeId",
+        "dependsOnIds",
+        "requiredDecisionIds",
+        "acceptance"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "ownerRoleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "nodeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "dependsOnIds": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "requiredDecisionIds": {
+          "type": "array",
+          "maxItems": 50,
+          "description": "In strict validation mode, every referenced decision must have status 'accepted'.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "acceptance": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "template": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["templateId", "pinnedRef", "quickstartRef", "scenarioId"],
+      "properties": {
+        "templateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "pinnedRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "quickstartRef": {
+          "$ref": "#/$defs/safeRefOrUrl",
+          "minLength": 1
+        },
+        "scenarioId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Must match document.scenario.scenarioId."
+        }
+      }
+    },
+    "concept": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "conceptKey",
+        "title",
+        "decisionId",
+        "explanation",
+        "exercise",
+        "reference"
+      ],
+      "properties": {
+        "conceptKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "decisionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Must reference an existing technologyDecisions[].id."
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "exercise": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "reference": {
+          "$ref": "#/$defs/optionalHttpUrl"
+        }
+      }
+    }
+  }
+}

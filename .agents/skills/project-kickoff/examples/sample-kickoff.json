@@ -6,7 +6,23 @@
     "updatedAt": "2026-11-29",
     "lead": "專案負責人",
     "repoUrl": "https://github.com/example/cv-inference-demo",
-    "feedbackUrl": "https://github.com/example/cv-inference-demo/issues/new"
+    "feedbackUrl": "https://github.com/example/cv-inference-demo/issues/new",
+    "locale": "zh-TW",
+    "repoBranch": "main",
+    "workflow": "從 main 建立 feature/<主題> 分支開發，通過本機驗收測試後發起 PR 審查並合併回 main。",
+    "channels": [
+      {
+        "label": "GitHub Discussions",
+        "url": "https://github.com/example/cv-inference-demo/discussions"
+      }
+    ],
+    "changelog": [
+      {
+        "version": "v1.0.0",
+        "date": "2026-11-29",
+        "summary": "建立可重現的合成影像推論契約與開工驗證流程。"
+      }
+    ]
   },
   "document": {
     "summary": {

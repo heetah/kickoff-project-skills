@@ -1,11 +1,12 @@
-import { cpSync, existsSync, lstatSync, mkdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, parse, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const SKILL_NAME = "project-kickoff";
-export const SOURCE_SKILL_DIR = resolve(__dirname, "..", ".agents", "skills", SKILL_NAME);
+export const REPO_ROOT = resolve(__dirname, "..");
+export const SOURCE_SKILL_DIR = resolve(REPO_ROOT, ".agents", "skills", SKILL_NAME);
 
 export const AGENT_TARGETS = {
   agents: {
@@ -78,24 +79,89 @@ export function resolveInstallDestinations({
   return [resolve(spec[scope](base))];
 }
 
+function entryExists(targetPath) {
+  try {
+    lstatSync(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function normalizeForCompare(targetPath) {
+  const resolved = resolve(targetPath);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+
+function isSameOrAncestor(candidateDir, targetDir) {
+  const normCandidate = normalizeForCompare(candidateDir);
+  const normTarget = normalizeForCompare(targetDir);
+  const rel = relative(normCandidate, normTarget);
+  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+}
+
+export function isProjectKickoffSkillDir(dirPath) {
+  const skillMdPath = join(dirPath, "SKILL.md");
+  if (!existsSync(skillMdPath)) return false;
+  const stat = lstatSync(skillMdPath);
+  if (stat.isSymbolicLink() || !stat.isFile()) return false;
+  const content = readFileSync(skillMdPath, "utf8");
+  const frontmatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!frontmatterMatch) return false;
+  return new RegExp(`^name:\\s*["']?${SKILL_NAME}["']?\\s*$`, "m").test(frontmatterMatch[1]);
+}
+
+export function assertSafeInstallDestination(destDir, { force = false } = {}) {
+  const resolvedDest = resolve(destDir);
+  const segments = resolvedDest.split(sep).filter(Boolean);
+
+  if (segments.includes(".git")) {
+    throw new Error(`Refusing to install inside .git directory: ${resolvedDest}`);
+  }
+
+  if (isSameOrAncestor(resolvedDest, SOURCE_SKILL_DIR) || isSameOrAncestor(resolvedDest, REPO_ROOT)) {
+    throw new Error(
+      `Refusing to install to source skill directory, repository root, or ancestor path: ${resolvedDest}`,
+    );
+  }
+
+  assertNoSymlinkAncestors(resolvedDest);
+
+  if (entryExists(resolvedDest)) {
+    const destStat = lstatSync(resolvedDest);
+    if (!destStat.isDirectory()) {
+      throw new Error(`Refusing to overwrite non-directory destination: ${resolvedDest}`);
+    }
+
+    if (entryExists(join(resolvedDest, ".git")) || entryExists(join(resolvedDest, "package.json"))) {
+      throw new Error(
+        `Refusing to overwrite directory containing .git or package.json: ${resolvedDest}`,
+      );
+    }
+
+    const entries = readdirSync(resolvedDest);
+    if (entries.length > 0 && !isProjectKickoffSkillDir(resolvedDest) && !force) {
+      throw new Error(
+        `Refusing to overwrite non-empty directory without --force (not an existing ${SKILL_NAME} skill): ${resolvedDest}`,
+      );
+    }
+  }
+
+  return resolvedDest;
+}
+
 export async function installSkill(options = {}) {
   if (!existsSync(join(SOURCE_SKILL_DIR, "SKILL.md"))) {
     throw new Error(`Source skill directory not found: ${SOURCE_SKILL_DIR}`);
   }
 
-  const destinations = resolveInstallDestinations(options);
+  const force = Boolean(options.force);
+  const destinations = resolveInstallDestinations(options).map((destDir) =>
+    assertSafeInstallDestination(destDir, { force }),
+  );
   const installed = [];
 
   for (const destDir of destinations) {
-    const segments = destDir.split(sep).filter(Boolean);
-    if (segments.includes(".git")) {
-      throw new Error(`Refusing to install inside .git directory: ${destDir}`);
-    }
-    if (destDir === SOURCE_SKILL_DIR) {
-      throw new Error(`Destination matches source skill directory: ${destDir}`);
-    }
-
-    assertNoSymlinkAncestors(destDir);
     mkdirSync(dirname(destDir), { recursive: true });
     if (existsSync(destDir)) {
       rmSync(destDir, { recursive: true, force: true });
@@ -118,7 +184,7 @@ export async function installSkill(options = {}) {
 }
 
 function parseArgs(argv) {
-  const opts = { target: "agents", scope: "project", projectDir: process.cwd(), dest: "" };
+  const opts = { target: "agents", scope: "project", projectDir: process.cwd(), dest: "", force: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--target" && argv[i + 1]) {
@@ -131,6 +197,8 @@ function parseArgs(argv) {
       opts.dest = argv[++i];
     } else if (arg === "--global") {
       opts.scope = "global";
+    } else if (arg === "--force") {
+      opts.force = true;
     } else if (arg === "--help" || arg === "-h") {
       console.log(
         [
@@ -145,6 +213,7 @@ function parseArgs(argv) {
           "  --global                                               Shorthand for --scope global",
           "  --project-dir <path>                                   Target project directory (default: cwd)",
           "  --dest <path>                                          Exact destination directory",
+          "  --force                                                Allow overwriting non-empty non-skill directory (still blocks .git, package.json, and source/repo ancestors)",
         ].join("\n"),
       );
       process.exit(0);

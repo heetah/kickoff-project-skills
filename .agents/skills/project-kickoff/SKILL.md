@@ -33,12 +33,19 @@ Inspect non-sensitive repository documentation (e.g., `README.md`, architecture 
 
 ### Step 2: Draft or Update `kickoff.json`
 
-Write `kickoff.json` (default location: `kickoff/kickoff.json` or the path requested by the lead) following [references/schema-guide.md](./references/schema-guide.md) and [examples/sample-kickoff.json](./examples/sample-kickoff.json).
+For a brand-new project (cold start), scaffold a valid starter file first instead of writing JSON from scratch:
 
+```bash
+node <skill-dir>/scripts/init-kickoff.mjs kickoff/kickoff.json
+```
+
+Then write or update `kickoff.json` (default location: `kickoff/kickoff.json` or the path requested by the lead) following [references/schema-guide.md](./references/schema-guide.md), the JSON Schema in [references/kickoff.schema.json](./references/kickoff.schema.json), and the examples ([examples/sample-kickoff.json](./examples/sample-kickoff.json) for `zh-TW` or [examples/sample-kickoff.en.json](./examples/sample-kickoff.en.json) for `en`).
+
+- Set `meta.locale` (`"en"` or `"zh-TW"`), and optionally populate `meta.repoBranch`, `meta.workflow`, `meta.channels`, and `meta.changelog`.
 - Use stable kebab-case IDs for roles, architecture nodes/edges, technology decisions, and tasks.
-- Ensure every `primaryFlow` entry matches a real edge ID and forms a connected path.
+- Ensure every `primaryFlow` entry matches a real edge ID and forms a connected path (additional branching edges outside `primaryFlow` are supported).
 - Ensure `scenario.verification` is a clean single-line command (no newlines, ANSI escapes, or `curl ... | sh` patterns).
-- Optionally add `concepts` (at most one concise micro-exercise per key adopted technology) to help teammates ramp up before their first task.
+- Optionally add `concepts` (concise micro-exercises linked to `technologyDecisions[].id`) to help teammates ramp up before their first task.
 
 ### Step 3: Validate & Scan for Secrets
 
@@ -74,6 +81,8 @@ Example:
 node <skill-dir>/scripts/build-site.mjs <skill-dir>/examples/sample-kickoff.json kickoff-site
 ```
 
+- Pass `--single-file` to emit a single self-contained `index.html` (inlining CSS, JS, and `kickoff.json`) for air-gapped environments, chat attachments, or direct local sharing without a web server.
 - Pass `--allow-draft` if building a draft preview (adds a visible "Draft Preview" watermark banner to the site).
-- Preview locally with any static server (e.g., `python -m http.server -d <output-dir> 8080` or `npx serve <output-dir>`) or publish via GitHub Pages / internal static hosting.
+- Preview locally with any static server (e.g., `python -m http.server -d <output-dir> 8080` or `npx serve <output-dir>`).
+- To automate validation on PRs and publish to GitHub Pages from the target repository, copy [references/kickoff-pages.yml](./references/kickoff-pages.yml) to `.github/workflows/kickoff-pages.yml` in the target repo.
 - Because `kickoff.json` is plain JSON in Git, future updates can be reviewed via normal Git diffs and PRs.

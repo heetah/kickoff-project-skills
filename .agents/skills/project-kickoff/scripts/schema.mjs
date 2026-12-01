@@ -2,6 +2,7 @@ const BIDI_OR_INVISIBLE_REGEX = /[\u200B-\u200D\u202A-\u202E\u2066-\u2069\uFEFF]
 const SINGLE_LINE_CONTROL_REGEX = /[\x00-\x1F\x7F]|\u001B\[[0-9;]*[A-Za-z]/;
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/;
 const VALID_TECH_STATUSES = new Set(["proposed", "accepted", "superseded"]);
+const VALID_LOCALES = new Set(["en", "zh-TW"]);
 
 const RISKY_SHELL_PATTERNS = [
   {
@@ -186,10 +187,97 @@ export function validateKickoffBundleSchema(input, options = {}) {
   }
   checkAllowedKeys(
     input.meta,
-    ["projectName", "tagline", "version", "updatedAt", "lead", "repoUrl", "feedbackUrl", "draft"],
+    [
+      "projectName",
+      "tagline",
+      "version",
+      "updatedAt",
+      "lead",
+      "repoUrl",
+      "feedbackUrl",
+      "draft",
+      "locale",
+      "repoBranch",
+      "workflow",
+      "channels",
+      "changelog",
+    ],
     "kickoff.meta",
     issues,
   );
+
+  let locale = "en";
+  if (input.meta.locale !== undefined) {
+    const rawLocale = expectString(input.meta.locale, "kickoff.meta.locale", issues, { maxLen: 16 });
+    if (typeof input.meta.locale === "string" && !VALID_LOCALES.has(rawLocale)) {
+      issues.push({
+        code: "INVALID_DOCUMENT",
+        path: "kickoff.meta.locale",
+        message: 'locale 必須是 "en" 或 "zh-TW"。',
+      });
+    } else if (VALID_LOCALES.has(rawLocale)) {
+      locale = rawLocale;
+    }
+  }
+
+  const repoBranch =
+    input.meta.repoBranch === undefined
+      ? "main"
+      : expectString(input.meta.repoBranch, "kickoff.meta.repoBranch", issues, { maxLen: 120 }).trim();
+
+  const workflow =
+    input.meta.workflow === undefined
+      ? ""
+      : expectString(input.meta.workflow, "kickoff.meta.workflow", issues, { maxLen: 1000 });
+
+  const channels =
+    input.meta.channels === undefined
+      ? []
+      : Array.isArray(input.meta.channels)
+        ? input.meta.channels.map((channel, idx) => {
+            const p = `kickoff.meta.channels[${idx}]`;
+            if (!isPlainObject(channel)) {
+              issues.push({ code: "INVALID_DOCUMENT", path: p, message: "channel 必須是物件。" });
+              return { label: "", url: "" };
+            }
+            checkAllowedKeys(channel, ["label", "url"], p, issues);
+            const label = expectString(channel.label, `${p}.label`, issues, { maxLen: 80, required: true });
+            const url = expectString(channel.url, `${p}.url`, issues, { maxLen: 2048, required: true });
+            if (typeof channel.url === "string" && url.trim() && !isValidOptionalHttpUrl(url)) {
+              issues.push({
+                code: "INVALID_DOCUMENT",
+                path: `${p}.url`,
+                message: "必須是有效的 http:// 或 https:// 網址（不含帳密與控制字元）。",
+              });
+            }
+            return { label, url };
+          })
+        : (issues.push({ code: "INVALID_DOCUMENT", path: "kickoff.meta.channels", message: "channels 必須是陣列。" }), []);
+  if (channels.length > 10) {
+    issues.push({ code: "INVALID_DOCUMENT", path: "kickoff.meta.channels", message: "channels 數量不可超過 10 筆。" });
+  }
+
+  const changelog =
+    input.meta.changelog === undefined
+      ? []
+      : Array.isArray(input.meta.changelog)
+        ? input.meta.changelog.map((entry, idx) => {
+            const p = `kickoff.meta.changelog[${idx}]`;
+            if (!isPlainObject(entry)) {
+              issues.push({ code: "INVALID_DOCUMENT", path: p, message: "changelog 項目必須是物件。" });
+              return { version: "", date: "", summary: "" };
+            }
+            checkAllowedKeys(entry, ["version", "date", "summary"], p, issues);
+            return {
+              version: expectString(entry.version, `${p}.version`, issues, { maxLen: 64, required: true }),
+              date: expectString(entry.date, `${p}.date`, issues, { maxLen: 64, required: true }),
+              summary: expectString(entry.summary, `${p}.summary`, issues, { maxLen: 1000, required: true }),
+            };
+          })
+        : (issues.push({ code: "INVALID_DOCUMENT", path: "kickoff.meta.changelog", message: "changelog 必須是陣列。" }), []);
+  if (changelog.length > 30) {
+    issues.push({ code: "INVALID_DOCUMENT", path: "kickoff.meta.changelog", message: "changelog 數量不可超過 30 筆。" });
+  }
 
   const meta = {
     projectName: expectString(input.meta.projectName, "kickoff.meta.projectName", issues, { maxLen: 200, required: true }),
@@ -199,6 +287,11 @@ export function validateKickoffBundleSchema(input, options = {}) {
     lead: expectString(input.meta.lead, "kickoff.meta.lead", issues, { maxLen: 200, required: true }),
     repoUrl: input.meta.repoUrl === undefined ? "" : expectString(input.meta.repoUrl, "kickoff.meta.repoUrl", issues, { maxLen: 2048 }),
     feedbackUrl: input.meta.feedbackUrl === undefined ? "" : expectString(input.meta.feedbackUrl, "kickoff.meta.feedbackUrl", issues, { maxLen: 2048 }),
+    locale,
+    repoBranch,
+    workflow,
+    channels,
+    changelog,
     ...(input.meta.draft !== undefined ? { draft: input.meta.draft } : {}),
   };
 
@@ -213,6 +306,13 @@ export function validateKickoffBundleSchema(input, options = {}) {
   }
   if (input.meta.draft !== undefined && typeof input.meta.draft !== "boolean") {
     issues.push({ code: "INVALID_DOCUMENT", path: "kickoff.meta.draft", message: "draft 必須是布林值。" });
+  }
+  if (input.meta.draft === true && !allowDraft) {
+    issues.push({
+      code: "DRAFT_NOT_ALLOWED",
+      path: "kickoff.meta.draft",
+      message: "此 kickoff.json 標記為草稿（meta.draft: true），不可在嚴格發布模式發布；請移除 draft 旗標或改用 --allow-draft 預覽。",
+    });
   }
 
   // 2. Validate document structure
@@ -237,9 +337,9 @@ export function validateKickoffBundleSchema(input, options = {}) {
   const summary = {
     problem: expectString(rawDoc.summary.problem, "kickoff.document.summary.problem", issues),
     targetUsers: expectString(rawDoc.summary.targetUsers, "kickoff.document.summary.targetUsers", issues),
-    constraints: expectString(rawDoc.summary.constraints, "kickoff.document.summary.constraints", issues),
+    constraints: rawDoc.summary.constraints === undefined ? "" : expectString(rawDoc.summary.constraints, "kickoff.document.summary.constraints", issues),
     mvpScope: expectString(rawDoc.summary.mvpScope, "kickoff.document.summary.mvpScope", issues),
-    outOfScope: expectString(rawDoc.summary.outOfScope, "kickoff.document.summary.outOfScope", issues),
+    outOfScope: rawDoc.summary.outOfScope === undefined ? "" : expectString(rawDoc.summary.outOfScope, "kickoff.document.summary.outOfScope", issues),
   };
 
   checkAllowedKeys(rawDoc.scenario, ["scenarioId", "input", "expectedOutcome", "verification"], "kickoff.document.scenario", issues);
@@ -328,10 +428,10 @@ export function validateKickoffBundleSchema(input, options = {}) {
           status,
           ownerRoleId: expectString(decision.ownerRoleId, `${p}.ownerRoleId`, issues, { maxLen: 64 }),
           rationale: expectString(decision.rationale, `${p}.rationale`, issues, { maxLen: 2000 }),
-          sourceRefs: expectStringArray(decision.sourceRefs, `${p}.sourceRefs`, issues, { maxItems: 50, maxItemLen: 2048 }),
-          openQuestion: expectString(decision.openQuestion, `${p}.openQuestion`, issues, { maxLen: 2000 }),
-          prerequisites: expectStringArray(decision.prerequisites, `${p}.prerequisites`, issues, { maxItems: 50, maxItemLen: 1000 }),
-          setupRef: expectString(decision.setupRef, `${p}.setupRef`, issues, { maxLen: 2048 }),
+          sourceRefs: decision.sourceRefs === undefined ? [] : expectStringArray(decision.sourceRefs, `${p}.sourceRefs`, issues, { maxItems: 50, maxItemLen: 2048 }),
+          openQuestion: decision.openQuestion === undefined ? "" : expectString(decision.openQuestion, `${p}.openQuestion`, issues, { maxLen: 2000 }),
+          prerequisites: decision.prerequisites === undefined ? [] : expectStringArray(decision.prerequisites, `${p}.prerequisites`, issues, { maxItems: 50, maxItemLen: 1000 }),
+          setupRef: decision.setupRef === undefined ? "" : expectString(decision.setupRef, `${p}.setupRef`, issues, { maxLen: 2048 }),
         };
       })
     : (issues.push({ code: "INVALID_DOCUMENT", path: "kickoff.document.technologyDecisions", message: "technologyDecisions 必須是陣列。" }), []);
@@ -354,8 +454,8 @@ export function validateKickoffBundleSchema(input, options = {}) {
           title: expectString(task.title, `${p}.title`, issues, { maxLen: 200 }),
           ownerRoleId: expectString(task.ownerRoleId, `${p}.ownerRoleId`, issues, { maxLen: 64 }),
           nodeId: expectString(task.nodeId, `${p}.nodeId`, issues, { maxLen: 64 }),
-          dependsOnIds: expectStringArray(task.dependsOnIds, `${p}.dependsOnIds`, issues, { maxItems: 50, maxItemLen: 64 }),
-          requiredDecisionIds: expectStringArray(task.requiredDecisionIds, `${p}.requiredDecisionIds`, issues, { maxItems: 50, maxItemLen: 64 }),
+          dependsOnIds: task.dependsOnIds === undefined ? [] : expectStringArray(task.dependsOnIds, `${p}.dependsOnIds`, issues, { maxItems: 50, maxItemLen: 64 }),
+          requiredDecisionIds: task.requiredDecisionIds === undefined ? [] : expectStringArray(task.requiredDecisionIds, `${p}.requiredDecisionIds`, issues, { maxItems: 50, maxItemLen: 64 }),
           acceptance: expectString(task.acceptance, `${p}.acceptance`, issues, { maxLen: 2000 }),
         };
       })
@@ -385,7 +485,7 @@ export function validateKickoffBundleSchema(input, options = {}) {
           return { conceptKey: "", title: "", decisionId: "", explanation: "", exercise: "", reference: "" };
         }
         checkAllowedKeys(concept, ["conceptKey", "title", "decisionId", "explanation", "exercise", "reference"], p, issues);
-        const reference = expectString(concept.reference, `${p}.reference`, issues, { maxLen: 2048 });
+        const reference = concept.reference === undefined ? "" : expectString(concept.reference, `${p}.reference`, issues, { maxLen: 2048 });
         if (!isValidOptionalHttpUrl(reference)) {
           issues.push({ code: "INVALID_DOCUMENT", path: `${p}.reference`, message: "reference 必須是有效的 http(s) 網址或留空。" });
         }

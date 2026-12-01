@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none';">
   <meta name="referrer" content="no-referrer">
-  <title>專案 Kickoff 導覽</title>
+  <title>Project Kickoff Guide</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <a class="skip-link" href="#main">跳至主要內容</a>
+  <a id="skip-link" class="skip-link" href="#main" data-i18n="skipLink">Skip to main content</a>
 
   <header class="site-header">
     <div class="frame header-inner">
@@ -17,12 +17,12 @@
         <span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i></span>
         <span id="brand-title">Kickoff Guide</span>
       </a>
-      <nav class="site-nav" aria-label="快捷導覽">
-        <a href="#overview">專案目標</a>
-        <a href="#guide">角色開工</a>
-        <a href="#architecture">架構流程</a>
-        <a href="#technology">工具決策</a>
-        <a href="#tasks">分工任務</a>
+      <nav id="site-nav" class="site-nav" aria-label="Quick navigation">
+        <a href="#overview" data-i18n="navOverview">Goals</a>
+        <a href="#guide" data-i18n="navGuide">Start Guide</a>
+        <a href="#architecture" data-i18n="navArchitecture">Architecture</a>
+        <a href="#technology" data-i18n="navTechnology">Tech &amp; Setup</a>
+        <a href="#tasks" data-i18n="navTasks">Tasks</a>
       </nav>
     </div>
   </header>
@@ -32,18 +32,18 @@
       <section class="hero" aria-labelledby="project-name">
         <div class="hero-copy">
           <div class="meta-row" id="meta-badges"></div>
-          <h1 id="project-name">載入 Kickoff 資料中…</h1>
+          <h1 id="project-name" data-i18n="loadingTitle">Loading Kickoff data…</h1>
           <p id="project-tagline"></p>
         </div>
         <div class="hero-actions" id="hero-actions"></div>
       </section>
 
-      <section class="panel role-bar" aria-label="選擇你的角色">
+      <section id="role-bar" class="panel role-bar" aria-label="Select your role">
         <div class="role-bar-head">
-          <strong>選擇你的工程角色</strong>
-          <span class="muted small" id="role-hint">切換角色後，開工指南與架構重點會即時聚焦到你的工作。</span>
+          <strong id="role-bar-heading" data-i18n="roleBarHeading">Select your engineering role</strong>
+          <span class="muted small" id="role-hint" data-i18n="roleBarHint">Switch roles to focus the kickoff guide and architecture view on your work.</span>
         </div>
-        <div class="role-pills" id="role-pills" role="tablist" aria-label="工程角色"></div>
+        <div class="role-pills" id="role-pills" role="tablist" aria-label="Engineering roles"></div>
       </section>
     </div>
 
@@ -54,14 +54,14 @@
       <div class="stack">
         <section id="overview" class="panel" aria-labelledby="overview-heading">
           <div class="panel-head">
-            <h2 id="overview-heading">專案目標與首次 Demo 驗收</h2>
+            <h2 id="overview-heading" data-i18n="overviewHeading">Project Goals &amp; First Demo Acceptance</h2>
           </div>
           <div id="overview-body" class="stack"></div>
         </section>
 
         <section id="guide" class="panel" aria-labelledby="guide-heading">
           <div class="panel-head">
-            <h2 id="guide-heading">我的開工指南</h2>
+            <h2 id="guide-heading" data-i18n="guideHeading">My Kickoff Guide</h2>
             <span id="checklist-progress" class="badge badge-neutral"></span>
           </div>
           <div id="guide-body" class="stack"></div>
@@ -69,51 +69,59 @@
 
         <section id="architecture" class="panel" aria-labelledby="architecture-heading">
           <div class="panel-head">
-            <h2 id="architecture-heading">架構與主流程</h2>
+            <h2 id="architecture-heading" data-i18n="architectureHeading">Architecture &amp; Flow</h2>
           </div>
           <div id="architecture-body" class="stack"></div>
         </section>
 
         <section id="technology" class="panel" aria-labelledby="technology-heading">
           <div class="panel-head">
-            <h2 id="technology-heading">技術決策與環境前置</h2>
+            <h2 id="technology-heading" data-i18n="technologyHeading">Technology Decisions &amp; Prerequisites</h2>
           </div>
           <div id="technology-body" class="stack"></div>
         </section>
 
         <section id="tasks" class="panel" aria-labelledby="tasks-heading">
           <div class="panel-head">
-            <h2 id="tasks-heading">團隊分工與初始任務</h2>
+            <h2 id="tasks-heading" data-i18n="tasksHeading">Team Ownership &amp; Initial Tasks</h2>
           </div>
           <div id="tasks-body" class="stack"></div>
         </section>
       </div>
 
-      <aside class="workspace-aside stack" aria-label="頁內導覽與專案資訊">
+      <aside id="workspace-aside" class="workspace-aside stack" aria-label="Workspace navigation and project info">
         <nav class="panel" aria-labelledby="aside-nav-heading">
           <div class="panel-head">
-            <h3 id="aside-nav-heading">工作區導覽</h3>
+            <h3 id="aside-nav-heading" data-i18n="asideNavHeading">Workspace Navigation</h3>
           </div>
           <ul class="side-nav">
-            <li><a href="#overview">專案目標與 MVP</a></li>
-            <li><a href="#guide">我的開工指南</a></li>
-            <li><a href="#architecture">架構與主流程</a></li>
-            <li><a href="#technology">技術決策與環境</a></li>
-            <li><a href="#tasks">團隊分工與任務</a></li>
+            <li><a href="#overview" data-i18n="sideNavOverview">Goals &amp; MVP</a></li>
+            <li><a href="#guide" data-i18n="sideNavGuide">My Kickoff Guide</a></li>
+            <li><a href="#architecture" data-i18n="sideNavArchitecture">Architecture &amp; Flow</a></li>
+            <li><a href="#technology" data-i18n="sideNavTechnology">Tech &amp; Setup</a></li>
+            <li><a href="#tasks" data-i18n="sideNavTasks">Tasks &amp; Ownership</a></li>
           </ul>
         </nav>
 
         <section class="panel" aria-labelledby="aside-meta-heading">
           <div class="panel-head">
-            <h3 id="aside-meta-heading">版本與來源</h3>
+            <h3 id="aside-meta-heading" data-i18n="asideMetaHeading">Version &amp; Source</h3>
           </div>
           <dl id="aside-meta" class="meta-list"></dl>
           <div id="aside-actions" class="stack-tight aside-actions"></div>
+        </section>
+
+        <section id="aside-channels-panel" class="panel" hidden aria-labelledby="aside-channels-heading">
+          <div class="panel-head">
+            <h3 id="aside-channels-heading" data-i18n="asideChannelsHeading">Team Channels</h3>
+          </div>
+          <ul id="aside-channels" class="channel-list"></ul>
         </section>
       </aside>
     </div>
   </main>
 
-  <script type="module" src="./app.js"></script>
+  <script defer src="./kickoff-data.js"></script>
+  <script defer src="./app.js"></script>
 </body>
 </html>
